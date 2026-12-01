@@ -1,0 +1,22 @@
+name: diag
+
+# Throwaway probe: does GitHub Actions work at all on this account?
+# If this finishes in ~20 s but the dylib build never gets a machine, the problem is
+# limited to macOS runners rather than Actions itself.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: Ubuntu runner probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say hello
+        run: |
+          echo "ubuntu-latest runner is working"
+          uname -a
+          echo "free disk:"
+          df -h / | tail -1
