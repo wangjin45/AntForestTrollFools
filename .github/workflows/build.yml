@@ -1,0 +1,205 @@
+name: Build dylibs (iOS 14 / iOS 15+)
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+      - 'feature/**'
+      - 'fix/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build arm64 + arm64e dylibs
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Report toolchain
+        run: |
+          set -euo pipefail
+          echo "### Toolchain" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "SDK path: $(xcrun --sdk iphoneos --show-sdk-path)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "SDK version: $(xcrun --sdk iphoneos --show-sdk-version)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "clang: $(xcrun --sdk iphoneos --find clang)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      # The two expensive steps deliberately do not short-circuit each other: a
+      # trivial check failure must not hide whether the code compiles, because that
+      # is the single most valuable signal one CI run can produce. The final step
+      # enforces the overall result.
+      - name: Run source path checks
+        id: checks
+        continue-on-error: true
+        run: make test
+
+      # A fresh checkout gives every file the same mtime, and build/ already
+      # contains dylibs committed by the upstream project. Without this, make can
+      # consider them up to date and "succeed" while uploading an upstream binary
+      # that predates the port. Always build from clean.
+      - name: Clean stale artifacts
+        run: make clean
+
+      - name: Build dylibs
+        id: build
+        continue-on-error: true
+        run: make all
+
+      - name: Assert the dylib contains the port
+        if: steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          f=build/AntForestPort-v3.2.8-iOS14.dylib
+          # The upstream repo ships prebuilt dylibs that predate this port. If one of
+          # them slipped through, the binary would build and upload fine while
+          # containing none of the new modules. These markers only exist in ported code.
+          for marker in AFPort AFGenRandomString omegakoiTown charityDonate; do
+            if ! strings -a "$f" | grep -q "$marker"; then
+              echo "::error file=$f::built dylib does not contain '$marker' -- it is not this port"
+              exit 1
+            fi
+          done
+          echo "::notice::built dylib contains the ported modules"
+
+      - name: Verify artifacts
+        if: steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          {
+            echo "### Artifacts"
+            echo '```'
+            for f in build/AntForestPort-v3.2.8.dylib build/AntForestPort-v3.2.8-iOS14.dylib; do
+              test -f "$f"
+              echo "--- $f ---"
+              lipo -info "$f"
+              file "$f"
+              echo "--- load commands ---"
+              vtool -show-build "$f"
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Assert iOS 14 deployment target and universal slices
+        if: steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          fail=0
+
+          has_arch() {
+            # exact token match against `lipo -archs` output
+            local archs="$1" want="$2" a
+            for a in $archs; do
+              [ "$a" = "$want" ] && return 0
+            done
+            return 1
+          }
+
+          for f in build/AntForestPort-v3.2.8.dylib build/AntForestPort-v3.2.8-iOS14.dylib; do
+            archs="$(lipo -archs "$f")"
+            echo "$f architectures: $archs"
+            for want in arm64 arm64e; do
+              if ! has_arch "$archs" "$want"; then
+                echo "::error file=$f::missing $want slice"
+                fail=1
+              fi
+            done
+          done
+
+          buildinfo="$(vtool -show-build build/AntForestPort-v3.2.8-iOS14.dylib)"
+          echo "$buildinfo"
+          if ! grep -q 'minos 14\.' <<< "$buildinfo"; then
+            echo "::error::iOS14 dylib does not declare a 14.x minimum OS version"
+            fail=1
+          fi
+
+          if ! file build/AntForestPort-v3.2.8-iOS14.dylib | grep -q 'Mach-O'; then
+            echo "::error::artifact is not a Mach-O binary"
+            fail=1
+          fi
+
+          exit "$fail"
+
+      - name: Upload iOS 14 dylib
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForestPort-iOS14-dylib
+          path: build/AntForestPort-v3.2.8-iOS14.dylib
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload iOS 15+ dylib
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForestPort-iOS15-dylib
+          path: build/AntForestPort-v3.2.8.dylib
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload checksums
+        if: steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          shasum -a 256 build/AntForestPort-v3.2.8.dylib build/AntForestPort-v3.2.8-iOS14.dylib > build/SHA256SUMS.txt
+          cat build/SHA256SUMS.txt
+          cat build/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload checksums artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForestPort-checksums
+          path: build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Triage hints
+        if: failure() || steps.checks.outcome == 'failure' || steps.build.outcome == 'failure'
+        run: |
+          {
+            echo "### 构建失败时的排查顺序"
+            echo
+            echo "这个仓库的移植层**没有在本地编译过**，所以这里是第一次真正的类型检查。"
+            echo "分两种情况，修法完全不同："
+            echo
+            echo "**1. 如果失败在 \`Run source path checks\`**"
+            echo "也就是 \`make test\` 的 20 个脚本之一。这些检查会直接打印哪个文件哪一行有问题，"
+            echo "照提示改即可。这类问题**不是**类型错误。"
+            echo
+            echo "**2. 如果失败在 \`Build dylibs\`（clang 报错）**"
+            echo "这才是真正的编译问题。按文件定位：先看 \`antforest/Port/Rpc/\` 还是手写模块。"
+            echo
+            echo "- \`Rpc/\` 里的错误：整目录重新生成 \`tools/gen_rpc_calls.py\`，不要手改生成文件"
+            echo "- 手写模块的错误：常见为类型不匹配、ARC 语义、block 捕获"
+            echo "- 如果只有 arm64e 切片失败而 arm64 通过，说明用到了 arm64e 不支持的构造"
+            echo
+            echo "本地已覆盖的检查类别（这些**不会**是失败原因）："
+            echo "语法解析、选择器解析、定义完整性、import 可达性、格式串、操作名、"
+            echo "模块标识符、配置字段、设置面板结构、文档日志。"
+            echo
+            echo "详细排查清单见 \`docs/HANDOVER.md\` 第三节。"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::构建失败，已把排查顺序写入本次运行的 Summary 页面"
+
+      - name: Enforce overall result
+        if: always()
+        run: |
+          set -euo pipefail
+          echo "source checks: ${{ steps.checks.outcome }}"
+          echo "dylib build:   ${{ steps.build.outcome }}"
+          if [ "${{ steps.checks.outcome }}" = "failure" ] || [ "${{ steps.build.outcome }}" = "failure" ]; then
+            echo "::error::source checks=${{ steps.checks.outcome }}, dylib build=${{ steps.build.outcome }}"
+            exit 1
+          fi
+          echo "::notice::source checks and dylib build both succeeded"
