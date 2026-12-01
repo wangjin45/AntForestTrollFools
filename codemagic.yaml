@@ -54,10 +54,3 @@ workflows:
     artifacts:
       - build/*.dylib
       - build/*.txt
-    publishing:
-      email:
-        recipients:
-          - wangjin45@users.noreply.github.com
-        notify:
-          success: false
-          failure: false
