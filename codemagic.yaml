@@ -37,7 +37,11 @@ workflows:
       - name: Assert the dylib contains the port
         script: |
           f=build/AntForestPort-v3.2.8-iOS14.dylib
-          for marker in AFPort AFGenRandomString omegakoiTown charityDonate; do
+          # Only string literals are reliable here: function symbols may be stripped
+          # or prefixed by the linker, so checking for one (AFGenRandomString) once
+          # failed a build that had in fact compiled correctly. These three are
+          # literals in the ported sources and absent from the upstream binary.
+          for marker in AFPort omegakoiTown charityDonate; do
             if ! strings -a "$f" | grep -q "$marker"; then
               echo "built dylib does not contain '$marker' -- not this port"
               exit 1
