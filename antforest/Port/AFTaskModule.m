@@ -52,6 +52,26 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
     }
     [self.mutableFields addObject:field];
     self.fields = [self.mutableFields copy];
+
+    // Publish the declared default so a fresh install reads the intended value
+    // instead of NO/0. Without this every sub-switch starts off.
+    id defaultValue = nil;
+    switch (field.type) {
+        case AFFieldTypeBool:
+            defaultValue = @(field.defaultValue != 0);
+            break;
+        case AFFieldTypeInteger:
+            defaultValue = @(field.defaultValue);
+            break;
+        case AFFieldTypeString:
+        case AFFieldTypeChoice:
+        case AFFieldTypeTimeOfDay:
+            defaultValue = field.defaultStringValue;
+            break;
+    }
+    if (defaultValue != nil) {
+        [AFConfig registerDefault:defaultValue forModule:self.identifier field:field.key];
+    }
 }
 
 - (AFConfig *)config {

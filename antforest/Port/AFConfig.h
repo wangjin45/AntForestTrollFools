@@ -93,6 +93,16 @@ typedef NS_ENUM(NSInteger, AFFieldType) {
 /// cannot drive a loop into a busy spin.
 + (NSInteger)clampInteger:(NSInteger)value forField:(AFField *)field;
 
+/// Register a declared field's default value.
+///
+/// `boolForKey:` and friends read NSUserDefaults, which has no entry until the user
+/// touches a switch. Without this registry every sub-switch reads as `NO`/`0`, so
+/// modules reported `success` while doing nothing internally. AFTaskModule calls this
+/// from `declareField:`, so the declared `def:` is what a fresh install sees.
++ (void)registerDefault:(nullable id)value
+              forModule:(NSString *)moduleIdentifier
+                  field:(NSString *)key;
+
 /// Minutes since midnight, or `NSNotFound` when `time` is not `HH:mm`.
 + (NSInteger)minutesFromTimeString:(nullable NSString *)time;
 + (NSString *)timeStringFromMinutes:(NSInteger)minutes;

@@ -121,8 +121,35 @@ static NSString *const AFConfigPrefix = @"AFConfig";
     return [NSString stringWithFormat:@"%@.%@.%@", AFConfigPrefix, self.moduleIdentifier, key];
 }
 
+#pragma mark - Declared defaults
+
++ (NSMutableDictionary<NSString *, id> *)defaultRegistry {
+    static NSMutableDictionary<NSString *, id> *registry = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        registry = [NSMutableDictionary dictionary];
+    });
+    return registry;
+}
+
++ (void)registerDefault:(nullable id)value
+              forModule:(NSString *)moduleIdentifier
+                  field:(NSString *)key {
+    if (moduleIdentifier.length == 0 || key.length == 0 || value == nil) return;
+    NSString *storageKey = [NSString stringWithFormat:@"%@.%@.%@",
+                            AFConfigPrefix, moduleIdentifier, key];
+    @synchronized (self) {
+        [self defaultRegistry][storageKey] = value;
+    }
+}
+
 - (nullable id)rawValueForKey:(NSString *)key {
-    return [[NSUserDefaults standardUserDefaults] objectForKey:[self storageKeyForKey:key]];
+    NSString *storageKey = [self storageKeyForKey:key];
+    id stored = [[NSUserDefaults standardUserDefaults] objectForKey:storageKey];
+    if (stored != nil) return stored;
+    @synchronized ([AFConfig class]) {
+        return [AFConfig defaultRegistry][storageKey];
+    }
 }
 
 - (BOOL)boolForKey:(NSString *)key {
