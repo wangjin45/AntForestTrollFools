@@ -893,6 +893,16 @@ static __weak id AFLastLiveBridge = nil;
                       scene:(nullable NSString *)sceneKey
                attemptsLeft:(NSInteger)attemptsLeft
                  completion:(AFRpcCompletion)completion {
+    // A retry lands here directly, so the breaker has to be checked here too;
+    // otherwise the third timeout would still be followed by one more attempt.
+    if ([self circuitIsOpen]) {
+        NSString *message = [NSString stringWithFormat:
+                                @"RPC 通道刚连续失败，已暂停重试（最近错误：%@）",
+                                self.lastTransportError ?: @"无回包"];
+        completion(nil, [self transportErrorWithCode:AFRpcErrorCircuitOpen message:message]);
+        return;
+    }
+
     NSString *url = nil;
     id bridge = [self liveBridgeForScene:sceneKey url:&url];
     if (!bridge || ![bridge respondsToSelector:@selector(_doFlushMessageQueue:url:)]) {
