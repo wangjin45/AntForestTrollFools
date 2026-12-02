@@ -186,6 +186,8 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
 @property (nonatomic, assign) NSTimeInterval lastDispatchTime;
 @property (nonatomic, assign) NSUInteger callbackCounter;
 @property (atomic, assign) BOOL cancelled;
+/// Send through the JS message queue instead of `callHandler:`.
+@property (atomic, assign) BOOL preferLegacyTransport;
 /// Fallback calls waiting on a reply, keyed by callback id.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, AFRpcCompletion> *pendingCallbacks;
 
@@ -225,6 +227,7 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
         _cancelled = NO;
         _pendingCallbacks = [NSMutableDictionary dictionary];
         _allowsLegacyFlushFallback = YES;
+    self.preferLegacyTransport = YES;
     }
     return self;
 }
@@ -355,12 +358,29 @@ static id AFLastResolvedBridge = nil;
                                                        @"no live RVKJsBridge; open an Alipay H5 page first"}]);
         return;
     }
-    if (![bridge respondsToSelector:@selector(callHandler:data:responseCallback:)]) {
-        // The running Alipay build has no native dispatch entry. Fall back to the
-        // JS-queue path the upstream plugin has always used rather than failing
-        // outright: every ported module depends on one of the two working.
-        if (self.allowsLegacyFlushFallback &&
-            [bridge respondsToSelector:@selector(_doFlushMessageQueue:url:)]) {
+    BOOL hasNative = [bridge respondsToSelector:@selector(callHandler:data:responseCallback:)];
+    BOOL hasFlush = [bridge respondsToSelector:@selector(_doFlushMessageQueue:url:)];
+
+    // Prefer the JS message queue.
+    //
+    // On the device, `callHandler:@"rpc"` answers the responseCallback with the
+    // bridge's own event object -- top-level keys `rpcEventCanceled` and `syncJsApis`
+    // -- rather than the MTop payload. Every ported module then saw an envelope with
+    // no business fields and reported "not opened"/"empty list" while returning
+    // success. The upstream plugin never calls callHandler:; it only drives
+    // `_doFlushMessageQueue:url:` with a `[{"handlerName":"rpc",...}]` message, which
+    // is the path known to work in this app.
+    if (hasFlush && self.preferLegacyTransport) {
+        [self legacyCallOperation:operationType
+                      requestData:requestData
+                            extra:extra
+                       completion:completion];
+        return;
+    }
+
+    if (!hasNative) {
+        // No native dispatch on this Alipay build; use the JS queue as before.
+        if (self.allowsLegacyFlushFallback && hasFlush) {
             [self legacyCallOperation:operationType
                           requestData:requestData
                                 extra:extra
