@@ -321,6 +321,11 @@ static NSArray *AFArrayAtPaths(id root, NSArray<NSString *> *paths) {
     AFRpcResponse *response = [self rpcIndex];
     NSDictionary *data = [response dataDictionary];
     if (!data) {
+        // Some antfarm endpoints answer with the business fields at the top level
+        // instead of under `data`; fall back to the whole envelope before giving up.
+        data = response.raw;
+    }
+    if (!data) {
         // Enough to tell a transport failure from a response-shape change.
         [self addLog:@"金豆首页无 data，code=%@ msg=%@ 顶层字段：%@",
                response.resultCode ?: @"?",

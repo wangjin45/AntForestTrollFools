@@ -196,7 +196,10 @@ static id FMPath(id root, NSString *path) {
                                  jsonRequest:AFFarmEnterBody(userId)];
     if (!root) return nil;
 
+    // Upstream reads `farmVO` from the top level; some builds wrap it.
     NSDictionary *farmVO = FMDict(root[@"farmVO"]);
+    if (!farmVO) farmVO = FMDict(FMDict(root[@"data"])[@"farmVO"]);
+    if (!farmVO) farmVO = FMDict(FMDict(root[@"result"])[@"farmVO"]);
     if (!farmVO) {
         [self addLog:@"enterFarm 响应缺少 farmVO，顶层字段：%@",
                [[root allKeys] componentsJoinedByString:@","]];
