@@ -23,7 +23,39 @@ workflows:
           # shipped prebuilt dylibs that predate this port. Always build from clean so
           # a stale binary cannot be published as this build's output.
           make clean
-          make all
+
+          # The clang driver compiles ~20 sources as parallel jobs, so the
+          # diagnostics for the first failing file do not necessarily land next to
+          # its neighbours. Two runs in a row ended on a `6 warnings generated.`
+          # line followed by `make: *** [...] Error 1`, with the actual `error:`
+          # dozens of screens above whatever the log viewer was showing. Capture
+          # the whole log and re-print the error blocks at the very end, where
+          # truncation cannot reach them.
+          set +e
+          make all 2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]:-$?}
+          set -e
+
+          if [ "$status" -ne 0 ]; then
+            echo
+            echo "================ BUILD FAILED (make status $status) ================"
+            echo "--- every error line ---"
+            grep -nE "error:|fatal error:|undefined (symbol|reference)|ld: |No rule to make" /tmp/build.log \
+              | head -40 || true
+            lineno=$(grep -nE "error:|fatal error:|undefined (symbol|reference)|ld: " /tmp/build.log \
+                        | head -1 | cut -d: -f1 || true)
+            if [ -n "$lineno" ]; then
+              start=$(( lineno > 6 ? lineno - 6 : 1 ))
+              echo "--- context, /tmp/build.log around line $lineno ---"
+              sed -n "${start},$(( lineno + 25 ))p" /tmp/build.log
+            else
+              echo "--- no error:/ld: line matched; last 40 lines follow ---"
+              tail -40 /tmp/build.log
+            fi
+            echo "===================================================================="
+            exit "$status"
+          fi
+          echo "make all finished, status=0"
 
       - name: Show artifacts
         script: |
