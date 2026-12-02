@@ -320,7 +320,14 @@ static NSArray *AFArrayAtPaths(id root, NSArray<NSString *> *paths) {
 - (nullable NSDictionary *)stepFetchIndex {
     AFRpcResponse *response = [self rpcIndex];
     NSDictionary *data = [response dataDictionary];
-    if (!data) return nil;
+    if (!data) {
+        // Enough to tell a transport failure from a response-shape change.
+        [self addLog:@"金豆首页无 data，code=%@ msg=%@ 顶层字段：%@",
+               response.resultCode ?: @"?",
+               response.message ?: @"?",
+               [[response.raw allKeys] componentsJoinedByString:@","]];
+        return nil;
+    }
 
     // The payload is sometimes the inner node, sometimes a wrapper holding it.
     NSDictionary *root = data;

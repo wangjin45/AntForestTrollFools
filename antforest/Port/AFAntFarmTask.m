@@ -198,7 +198,8 @@ static id FMPath(id root, NSString *path) {
 
     NSDictionary *farmVO = FMDict(root[@"farmVO"]);
     if (!farmVO) {
-        [self addLog:@"enterFarm 响应缺少 farmVO"];
+        [self addLog:@"enterFarm 响应缺少 farmVO，顶层字段：%@",
+               [[root allKeys] componentsJoinedByString:@","]];
         return nil;
     }
 
