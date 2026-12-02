@@ -3104,6 +3104,24 @@ static id portTransformResponseData(id self, SEL _cmd, id value) {
     // on the legacy JS-queue fallback, this is how it matches a reply to the call
     // that is waiting. Unrelated messages are ignored, and the call is read-only,
     // so it is safe to run before any of the early-return paths below.
+    // Diagnostic: the legacy JS-queue transport gets no reply, so it is not known
+    // whether this hook fires at all or whether the reply carries the callbackId.
+    // Log the first few payloads' shape (keys only, never values).
+    static NSInteger probeCount = 0;
+    if (probeCount < 5) {
+        probeCount += 1;
+        NSString *shape = @"(not a dictionary)";
+        if ([value isKindOfClass:[NSDictionary class]]) {
+            shape = [[(NSDictionary *)value allKeys] componentsJoinedByString:@","];
+        } else if ([value isKindOfClass:[NSString class]]) {
+            NSString *text = (NSString *)value;
+            shape = [NSString stringWithFormat:@"string len=%lu head=%@",
+                     (unsigned long)text.length,
+                     [text substringToIndex:MIN((NSUInteger)80, text.length)]];
+        }
+        NSLog(@"[AFPortProbe] transformResponseData #%ld keys=%@", (long)probeCount, shape);
+    }
+
     @try {
         [[AFRpc sharedClient] ingestResponse:value];
     } @catch (NSException *exception) {
