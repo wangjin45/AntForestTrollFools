@@ -174,7 +174,14 @@ static NSString *AStallFinishTaskBody(NSString *taskType) {
                                  jsonRequest:[AFAntStallRpcCall home]];
     if (!root) return nil;
 
-    if (!ASBool(root[@"hasRegister"]) || ASBool(root[@"hasQuit"])) {
+    // Only conclude "not opened" when the server actually said so. A missing key was
+    // being read as false, which reported a perfectly open village as closed; when the
+    // key is absent, log the envelope's keys and keep going so the real failure shows.
+    id hasRegisterValue = root[@"hasRegister"];
+    if (hasRegisterValue == nil) {
+        [self addLog:@"新村首页缺少 hasRegister，顶层字段：%@",
+               [[root allKeys] componentsJoinedByString:@","]];
+    } else if (!ASBool(hasRegisterValue) || ASBool(root[@"hasQuit"])) {
         [self addLog:@"蚂蚁新村⛪请先开启蚂蚁新村"];
         return nil;
     }
