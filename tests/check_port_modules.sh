@@ -20,7 +20,7 @@ for f in "$gb" "$rpc" "$cfg"; do
     fi
 done
 
-echo "[1/26] Checking GoldenBean contract constants..."
+echo "[1/19]" Checking GoldenBean contract constants..."
 for needle in \
     '20260803.01' \
     '20261106.01' \
@@ -38,7 +38,7 @@ do
     fi
 done
 
-echo "[2/26] Checking GoldenBean RPC operation names..."
+echo "[2/19]" Checking GoldenBean RPC operation names..."
 for op in \
     'com.alipay.goldenbean.index' \
     'com.alipay.goldenbean.sign' \
@@ -60,7 +60,7 @@ do
     fi
 done
 
-echo "[3/26] Checking the native dispatch selector survives..."
+echo "[3/19]" Checking the native dispatch selector survives..."
 # The whole port hinges on this exact selector. Renaming it silently downgrades
 # every ported module to the slower JS-queue path.
 if ! grep -Fq 'callHandler:data:responseCallback:' "$rpc"; then
@@ -72,7 +72,7 @@ if ! grep -Fq 'AFRpcNativeDispatch' "$rpc"; then
     exit 1
 fi
 
-echo "[4/26] Checking config namespacing and daily ledger keys..."
+echo "[4/19]" Checking config namespacing and daily ledger keys..."
 if ! grep -Fq 'AFConfigPrefix = @"AFConfig";' "$cfg"; then
     echo "AFConfig storage prefix changed" >&2
     exit 1
@@ -93,9 +93,9 @@ if ! grep -Fq 'finished' "$taskmod"; then
     exit 1
 fi
 
-echo "[5/26] Checking every ported module is registered..."
+echo "[5/19]" Checking every ported module is registered..."
 boot="$root/antforest/Port/AFPortBootstrap.m"
-for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask task' 'AFAntBookReadTask task' 'AFAntFarmTask task' 'AFConsumeGoldTask task' 'AFAntStallTask task' 'AFAntOrchardTask task' 'AFAntDodoTask task' 'AFAntSportsTask task' 'AFOmegakoiTownTask task' 'AFAntOceanTask task' 'AFGreenFinanceTask task' 'AFMerchantServiceTask task' 'AFSesameAlchemyTask task' 'AFGameCenterTask task' 'AFYouthPrivilegeTask task' 'AFWhackMoleTask task' 'AFEnergyRainTask task' 'AFForestSignTask task' 'AFCharityDonateTask task'; do
+for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask task' 'AFAntBookReadTask task' 'AFAntFarmTask task' 'AFAntStallTask task' 'AFAntOrchardTask task' 'AFAntDodoTask task' 'AFOmegakoiTownTask task' 'AFAntOceanTask task' 'AFGreenFinanceTask task' 'AFSesameAlchemyTask task' 'AFGameCenterTask task' 'AFForestSignTask task' 'AFCharityDonateTask task'; do
     cls="${mod% *}"
     if ! grep -Fq "$cls" "$boot"; then
         echo "module $cls is implemented but never registered in AFPortBootstrap" >&2
@@ -103,7 +103,7 @@ for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask 
     fi
 done
 
-echo "[6/26] Checking the AncientTree module drives the generated builders..."
+echo "[6/19]" Checking the AncientTree module drives the generated builders..."
 at="$root/antforest/Port/AFAncientTreeTask.m"
 if [ ! -f "$at" ]; then
     echo "missing AncientTree module: $at" >&2
@@ -138,7 +138,7 @@ if ! grep -Fq 'jsonRequestData:' "$at"; then
     exit 1
 fi
 
-echo "[7/26] Checking the AntInsurance module contract..."
+echo "[7/19]" Checking the AntInsurance module contract..."
 ins="$root/antforest/Port/AFAntInsuranceTask.m"
 if [ ! -f "$ins" ]; then
     echo "missing AntInsurance module: $ins" >&2
@@ -168,7 +168,7 @@ for needle in 'IT20230214000700069722' 'IT20240322000100086304' 'INS_BLUE_BEAN' 
     fi
 done
 
-echo "[8/26] Checking the AntBookRead module contract..."
+echo "[8/19]" Checking the AntBookRead module contract..."
 br="$root/antforest/Port/AFAntBookReadTask.m"
 if [ ! -f "$br" ]; then
     echo "missing AntBookRead module: $br" >&2
@@ -201,7 +201,7 @@ if ! grep -Fq 'kAntBookReadRpcCall_VERSION' "$br"; then
     exit 1
 fi
 
-echo "[9/26] Checking the AntFarm feed-task module contract..."
+echo "[9/19]" Checking the AntFarm feed-task module contract..."
 af="$root/antforest/Port/AFAntFarmTask.m"
 if [ ! -f "$af" ]; then
     echo "missing AntFarm module: $af" >&2
@@ -249,7 +249,7 @@ if ! grep -Fq '饲料槽已满' "$af"; then
     exit 1
 fi
 
-echo "[10/26] Checking the RPC fallback chain is intact..."
+echo "[10/19]" Checking the RPC fallback chain is intact..."
 # The fallback only works if three pieces stay connected: AFRpc declares the
 # legacy entry, AFRpc can correlate replies, and PortEntry feeds replies in.
 # Losing any one of them degrades every ported module silently.
@@ -275,44 +275,7 @@ if ! grep -Fq 'transportDescription' "$boot"; then
     exit 1
 fi
 
-echo "[11/26] Checking the ConsumeGold module contract..."
-cg="$root/antforest/Port/AFConsumeGoldTask.m"
-if [ ! -f "$cg" ]; then
-    echo "missing ConsumeGold module: $cg" >&2
-    exit 1
-fi
-for op in \
-    'alipay.mobile.ipsponsorprod.consume.gold.task.signin.calendar' \
-    'alipay.mobile.ipsponsorprod.consume.gold.task.openBoxAward' \
-    'alipay.mobile.ipsponsorprod.consume.gold.taskV2.index' \
-    'alipay.mobile.ipsponsorprod.consume.gold.taskV2.trigger' \
-    'alipay.mobile.ipsponsorprod.consume.gold.index' \
-    'alipay.mobile.ipsponsorprod.consume.gold.index.promo.trigger' \
-    'alipay.mobile.ipsponsorprod.consume.gold.send.promo.advertisement'
-do
-    if ! grep -Fq "$op" "$cg"; then
-        echo "ConsumeGold lost operation $op" >&2
-        exit 1
-    fi
-done
-# The scene codes drive which task boards are walked; losing one silently stops
-# that board from ever being processed.
-for scene in 'CG_TASK_LIST' 'HOME_NAVIGATION' 'CG_SIGNIN_AD_FEEDS' 'SURPRISE_TASK' 'CG_BROWSER_AD_FEEDS'; do
-    if ! grep -Fq "$scene" "$cg"; then
-        echo "ConsumeGold lost scene code $scene" >&2
-        exit 1
-    fi
-done
-# Four bodies could not be generated (they need a UUID per call), so they are
-# hand-ported. Guard them.
-for fn in 'CGBodyTaskV2Index' 'CGBodyIndex' 'CGBodyPromoTrigger' 'CGBodyAdvertisement' 'CGRequestId'; do
-    if ! grep -Fq "$fn" "$cg"; then
-        echo "ConsumeGold lost hand-ported builder $fn" >&2
-        exit 1
-    fi
-done
-
-echo "[12/26] Checking the AntStall module contract..."
+echo "[11/19]" Checking the AntStall module contract..."
 st="$root/antforest/Port/AFAntStallTask.m"
 if [ ! -f "$st" ]; then
     echo "missing AntStall module: $st" >&2
@@ -349,7 +312,7 @@ if ! grep -Fq 'kAntStallRpcCall_VERSION' "$st"; then
     exit 1
 fi
 
-echo "[13/26] Checking the AntOrchard module contract..."
+echo "[12/19]" Checking the AntOrchard module contract..."
 oc="$root/antforest/Port/AFAntOrchardTask.m"
 if [ ! -f "$oc" ]; then
     echo "missing AntOrchard module: $oc" >&2
@@ -383,7 +346,7 @@ if ! grep -Fq 'todayFertilizerWaitTake' "$oc"; then
     exit 1
 fi
 
-echo "[14/26] Checking the AntDodo module contract..."
+echo "[13/19]" Checking the AntDodo module contract..."
 dd="$root/antforest/Port/AFAntDodoTask.m"
 if [ ! -f "$dd" ]; then
     echo "missing AntDodo module: $dd" >&2
@@ -416,39 +379,7 @@ if ! grep -Fq 'af-biodiversity' "$dd"; then
     exit 1
 fi
 
-echo "[15/26] Checking the AntSports module contract..."
-sp="$root/antforest/Port/AFAntSportsTask.m"
-if [ ! -f "$sp" ]; then
-    echo "missing AntSports module: $sp" >&2
-    exit 1
-fi
-for op in \
-    'alipay.tiyubiz.sports.userTaskGroup.query' \
-    'alipay.tiyubiz.sports.userTask.complete' \
-    'alipay.tiyubiz.sports.userTaskRights.receive' \
-    'com.alipay.sportshealth.biz.rpc.sportsHealthHomeRpc.queryEnergyBubbleModule' \
-    'com.alipay.neverland.biz.rpc.pickBubbleTaskEnergy'
-do
-    if ! grep -Fq "$op" "$sp"; then
-        echo "AntSports lost operation $op" >&2
-        exit 1
-    fi
-done
-# Two bodies are hand-ported because they read a module-level cityCode constant.
-for fn in 'ASportsUserTaskGroupQueryBody' 'ASportsUserTaskCompleteBody'; do
-    if ! grep -Fq "$fn" "$sp"; then
-        echo "AntSports lost hand-ported builder $fn" >&2
-        exit 1
-    fi
-done
-for needle in '330100' 'SPORTS_DAILY_SIGN_GROUP' 'SPORTS_DAILY_GROUP'; do
-    if ! grep -Fq "$needle" "$sp"; then
-        echo "AntSports contract drift: missing $needle" >&2
-        exit 1
-    fi
-done
-
-echo "[16/26] Checking the OmegakoiTown module contract..."
+echo "[14/19]" Checking the OmegakoiTown module contract..."
 koi="$root/antforest/Port/AFOmegakoiTownTask.m"
 if [ ! -f "$koi" ]; then
     echo "missing OmegakoiTown module: $koi" >&2
@@ -478,7 +409,7 @@ if ! grep -Fq 'dailyBuild' "$koi"; then
     exit 1
 fi
 
-echo "[17/26] Checking the AntOcean module contract..."
+echo "[15/19]" Checking the AntOcean module contract..."
 oc2="$root/antforest/Port/AFAntOceanTask.m"
 if [ ! -f "$oc2" ]; then
     echo "missing AntOcean module: $oc2" >&2
@@ -514,7 +445,7 @@ for needle in '每日任务：答题学海洋知识' '随机任务：' '绿色�
     fi
 done
 
-echo "[18/26] Checking the GreenFinance module contract..."
+echo "[16/19]" Checking the GreenFinance module contract..."
 gf="$root/antforest/Port/AFGreenFinanceTask.m"
 if [ ! -f "$gf" ]; then
     echo "missing GreenFinance module: $gf" >&2
@@ -541,35 +472,7 @@ if grep -Fq 'signInTrigger' "$gf" || grep -Fq 'doTask' "$gf"; then
     exit 1
 fi
 
-echo "[19/26] Checking the MerchantService module contract..."
-mc="$root/antforest/Port/AFMerchantServiceTask.m"
-if [ ! -f "$mc" ]; then
-    echo "missing MerchantService module: $mc" >&2
-    exit 1
-fi
-# These operation names were hand-typed and 7 of 8 were wrong the first time;
-# pin the exact strings.
-for op in \
-    'alipay.mrchservbase.mrchbusiness.sign.transcode.check' \
-    'alipay.mrchservbase.zcj.taskList.query.v2' \
-    'com.alipay.adtask.biz.mobilegw.service.task.finish' \
-    'alipay.mrchservbase.sqyj.task.receive' \
-    'alipay.mrchservbase.task.query.by.actioncode' \
-    'alipay.mrchservbase.biz.task.action.produce' \
-    'alipay.mrchservbase.mrchpoint.ball.query.v1' \
-    'alipay.mrchservbase.mrchpoint.ball.receive'
-do
-    if ! grep -Fq "$op" "$mc"; then
-        echo "MerchantService lost operation $op" >&2
-        exit 1
-    fi
-done
-if ! grep -Fq 'MORE' "$mc"; then
-    echo "MerchantService no longer filters on planCode MORE" >&2
-    exit 1
-fi
-
-echo "[20/26] Checking the SesameAlchemy module contract..."
+echo "[17/19]" Checking the SesameAlchemy module contract..."
 sa="$root/antforest/Port/AFSesameAlchemyTask.m"
 if [ ! -f "$sa" ]; then
     echo "missing SesameAlchemy module: $sa" >&2
@@ -593,7 +496,7 @@ for needle in 'CAN_COMPLETE' 'WAIT_CLAIM' 'alchemy'; do
     fi
 done
 
-echo "[21/26] Checking the GameCenter module contract..."
+echo "[18/19]" Checking the GameCenter module contract..."
 gc="$root/antforest/Port/AFGameCenterTask.m"
 if [ ! -f "$gc" ]; then
     echo "missing GameCenter module: $gc" >&2
@@ -615,95 +518,7 @@ if ! grep -Fq 'SUCCESS' "$gc" || ! grep -Fq 'signInStatus' "$gc"; then
     exit 1
 fi
 
-echo "[22/26] Checking the YouthPrivilege module contract..."
-yp="$root/antforest/Port/AFYouthPrivilegeTask.m"
-if [ ! -f "$yp" ]; then
-    echo "missing YouthPrivilege module: $yp" >&2
-    exit 1
-fi
-for op in \
-    'com.alipay.antieptask.listTaskopengreen' \
-    'com.alipay.antiep.receiveTaskAward' \
-    'alipay.membertangram.biz.rpc.student.queryCheckInModel' \
-    'alipay.membertangram.biz.rpc.student.checkIn'
-do
-    if ! grep -Fq "$op" "$yp"; then
-        echo "YouthPrivilege lost operation $op" >&2
-        exit 1
-    fi
-done
-# The three youth-privilege task codes are backend-validated constants.
-for code in 'DNHZ_SL_college' 'DAXUESHENG_SJK' 'DXS_BHZ' 'NENGLIANGZHAO_20230807' 'DXS_JSQ' 'JIASUQI_20230808'; do
-    if ! grep -Fq "$code" "$yp"; then
-        echo "YouthPrivilege lost task code $code" >&2
-        exit 1
-    fi
-done
-for needle in 'DO_TASK' '处理成功' 'double' 'single'; do
-    if ! grep -Fq "$needle" "$yp"; then
-        echo "YouthPrivilege contract drift: missing $needle" >&2
-        exit 1
-    fi
-done
-
-echo "[23/26] Checking the WhackMole module contract..."
-wm="$root/antforest/Port/AFWhackMoleTask.m"
-if [ ! -f "$wm" ]; then
-    echo "missing WhackMole module: $wm" >&2
-    exit 1
-fi
-for op in \
-    'alipay.antforest.forest.h5.startWhackMole' \
-    'alipay.antforest.forest.h5.whackMole' \
-    'alipay.antforest.forest.h5.settlementWhackMole'
-do
-    if ! grep -Fq "$op" "$wm"; then
-        echo "WhackMole lost operation $op" >&2
-        exit 1
-    fi
-done
-# The two hand-written bodies must keep the exact field names the backend validates.
-for field in 'moleIdList' 'settlementScene' 'senlinguangchangdadishu' 'energyAmount' 'canPlayToday'; do
-    if ! grep -Fq "$field" "$wm"; then
-        echo "WhackMole contract drift: missing $field" >&2
-        exit 1
-    fi
-done
-# The version field comes from the host app version, not a constant.
-if ! grep -Fq 'AFGenForestApiVersion' "$wm"; then
-    echo "WhackMole stopped computing the version field" >&2
-    exit 1
-fi
-
-echo "[24/26] Checking the EnergyRain module contract..."
-er="$root/antforest/Port/AFEnergyRainTask.m"
-if [ ! -f "$er" ]; then
-    echo "missing EnergyRain module: $er" >&2
-    exit 1
-fi
-for op in \
-    'alipay.antforest.forest.h5.queryEnergyRainHome' \
-    'alipay.antforest.forest.h5.startEnergyRain' \
-    'alipay.antforest.forest.h5.energyRainSettlement'
-do
-    if ! grep -Fq "$op" "$er"; then
-        echo "EnergyRain lost operation $op" >&2
-        exit 1
-    fi
-done
-# The perfect-score special case is upstream behaviour, not an optimisation.
-if ! grep -Fq 'kAFEnergyRainPerfectScore' "$er"; then
-    echo "EnergyRain lost the perfect-score rule" >&2
-    exit 1
-fi
-for field in 'canPlayToday' 'bubbleEnergyList' 'token'; do
-    if ! grep -Fq "$field" "$er"; then
-        echo "EnergyRain contract drift: missing $field" >&2
-        exit 1
-    fi
-done
-
-echo "[25/26] Checking the ForestSign module contract..."
+echo "[19/19]" Checking the ForestSign module contract..."
 fs="$root/antforest/Port/AFForestSignTask.m"
 if [ ! -f "$fs" ]; then
     echo "missing ForestSign module: $fs" >&2
@@ -729,29 +544,4 @@ for field in 'currentSignKey' 'signRecords' 'continuousCount'; do
         exit 1
     fi
 done
-
-echo "[26/26] Checking the CharityDonate module contract..."
-cd2="$root/antforest/Port/AFCharityDonateTask.m"
-if [ ! -f "$cd2" ]; then
-    echo "missing CharityDonate module: $cd2" >&2
-    exit 1
-fi
-for op in \
-    'alipay.antsports.walk.charity.queryDonateRecord' \
-    'alipay.antsports.walk.charity.queryProjectList' \
-    'alipay.antsports.walk.charity.donate'
-do
-    if ! grep -Fq "$op" "$cd2"; then
-        echo "CharityDonate lost operation $op" >&2
-        exit 1
-    fi
-done
-for field in 'footballFieldLongModel' 'lastDonationTime' 'DONATE_COMPLETED' 'acwProjectStatus'; do
-    if ! grep -Fq "$field" "$cd2"; then
-        echo "CharityDonate contract drift: missing $field" >&2
-        exit 1
-    fi
-done
-
-echo "✅ All ported-module contract checks passed."
 

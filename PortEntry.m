@@ -1576,7 +1576,6 @@ static void installEarnEnergyCollector(id controller) {
     UISwitch *farmFeedSwitch = [[UISwitch alloc] init]; farmFeedSwitch.on = [[[AFConfig alloc] initWithModule:@"antFarm.feedTasks"] boolForKey:@"enabled"]; farmFeedSwitch.translatesAutoresizingMaskIntoConstraints = NO; [farmFeedSwitch addTarget:self action:@selector(toggleAntFarmFeed:) forControlEvents:UIControlEventValueChanged]; [farmFeed addSubview:farmFeedSwitch];
 
     UIButton *consumeGold = [self settingsButtonWithTitle:@"消费金（移植）" detail:@"消费金签到开箱、五组任务场景申报与领奖、投币抽奖" icon:@"dollarsign.circle.fill" action:nil];
-    UISwitch *consumeGoldSwitch = [[UISwitch alloc] init]; consumeGoldSwitch.on = [[[AFConfig alloc] initWithModule:@"consumeGold"] boolForKey:@"enabled"]; consumeGoldSwitch.translatesAutoresizingMaskIntoConstraints = NO; [consumeGoldSwitch addTarget:self action:@selector(toggleConsumeGold:) forControlEvents:UIControlEventValueChanged]; [consumeGold addSubview:consumeGoldSwitch];
 
     UIButton *antStall = [self settingsButtonWithTitle:@"蚂蚁新村（移植）" detail:@"进入新村、每日签到、任务申报与领奖、收取肥料" icon:@"building.2.fill" action:nil];
     UISwitch *antStallSwitch = [[UISwitch alloc] init]; antStallSwitch.on = [[[AFConfig alloc] initWithModule:@"antStall"] boolForKey:@"enabled"]; antStallSwitch.translatesAutoresizingMaskIntoConstraints = NO; [antStallSwitch addTarget:self action:@selector(toggleAntStall:) forControlEvents:UIControlEventValueChanged]; [antStall addSubview:antStallSwitch];
@@ -1588,7 +1587,6 @@ static void installEarnEnergyCollector(id controller) {
     UISwitch *antDodoSwitch = [[UISwitch alloc] init]; antDodoSwitch.on = [[[AFConfig alloc] initWithModule:@"antDodo"] boolForKey:@"enabled"]; antDodoSwitch.translatesAutoresizingMaskIntoConstraints = NO; [antDodoSwitch addTarget:self action:@selector(toggleAntDodo:) forControlEvents:UIControlEventValueChanged]; [antDodo addSubview:antDodoSwitch];
 
     UIButton *antSports = [self settingsButtonWithTitle:@"蚂蚁运动·文体中心（移植）" detail:@"每日任务组申报与已完成任务领奖（不含同步步数与公益捐步）" icon:@"figure.run" action:nil];
-    UISwitch *antSportsSwitch = [[UISwitch alloc] init]; antSportsSwitch.on = [[[AFConfig alloc] initWithModule:@"antSports"] boolForKey:@"enabled"]; antSportsSwitch.translatesAutoresizingMaskIntoConstraints = NO; [antSportsSwitch addTarget:self action:@selector(toggleAntSports:) forControlEvents:UIControlEventValueChanged]; [antSports addSubview:antSportsSwitch];
 
     UIButton *koiTown = [self settingsButtonWithTitle:@"小镇（移植）" detail:@"小镇任务领奖、每日签到、收取房屋产出" icon:@"building.columns.fill" action:nil];
     UISwitch *koiTownSwitch = [[UISwitch alloc] init]; koiTownSwitch.on = [[[AFConfig alloc] initWithModule:@"omegakoiTown"] boolForKey:@"enabled"]; koiTownSwitch.translatesAutoresizingMaskIntoConstraints = NO; [koiTownSwitch addTarget:self action:@selector(toggleKoiTown:) forControlEvents:UIControlEventValueChanged]; [koiTown addSubview:koiTownSwitch];
@@ -1600,7 +1598,6 @@ static void installEarnEnergyCollector(id controller) {
     UISwitch *greenFinanceSwitch = [[UISwitch alloc] init]; greenFinanceSwitch.on = [[[AFConfig alloc] initWithModule:@"greenFinance"] boolForKey:@"enabled"]; greenFinanceSwitch.translatesAutoresizingMaskIntoConstraints = NO; [greenFinanceSwitch addTarget:self action:@selector(toggleGreenFinance:) forControlEvents:UIControlEventValueChanged]; [greenFinance addSubview:greenFinanceSwitch];
 
     UIButton *merchantSvc = [self settingsButtonWithTitle:@"商家服务（移植）" detail:@"商家任务推进与积分球领取" icon:@"storefront.fill" action:nil];
-    UISwitch *merchantSvcSwitch = [[UISwitch alloc] init]; merchantSvcSwitch.on = [[[AFConfig alloc] initWithModule:@"merchantService"] boolForKey:@"enabled"]; merchantSvcSwitch.translatesAutoresizingMaskIntoConstraints = NO; [merchantSvcSwitch addTarget:self action:@selector(toggleMerchantService:) forControlEvents:UIControlEventValueChanged]; [merchantSvc addSubview:merchantSvcSwitch];
 
     UIButton *sesameAlchemy = [self settingsButtonWithTitle:@"芝麻炼金（移植）" detail:@"炼金场景签到与芝麻积分宝箱" icon:@"flask.fill" action:nil];
     UISwitch *sesameAlchemySwitch = [[UISwitch alloc] init]; sesameAlchemySwitch.on = [[[AFConfig alloc] initWithModule:@"sesameAlchemy"] boolForKey:@"enabled"]; sesameAlchemySwitch.translatesAutoresizingMaskIntoConstraints = NO; [sesameAlchemySwitch addTarget:self action:@selector(toggleSesameAlchemy:) forControlEvents:UIControlEventValueChanged]; [sesameAlchemy addSubview:sesameAlchemySwitch];
@@ -1609,19 +1606,15 @@ static void installEarnEnergyCollector(id controller) {
     UISwitch *gameCenterSwitch = [[UISwitch alloc] init]; gameCenterSwitch.on = [[[AFConfig alloc] initWithModule:@"gameCenter"] boolForKey:@"enabled"]; gameCenterSwitch.translatesAutoresizingMaskIntoConstraints = NO; [gameCenterSwitch addTarget:self action:@selector(toggleGameCenter:) forControlEvents:UIControlEventValueChanged]; [gameCenter addSubview:gameCenterSwitch];
 
     UIButton *youthPrivilege = [self settingsButtonWithTitle:@"青春特权（移植）" detail:@"道具任务领奖与学生认证签到红包" icon:@"graduationcap.fill" action:nil];
-    UISwitch *youthPrivilegeSwitch = [[UISwitch alloc] init]; youthPrivilegeSwitch.on = [[[AFConfig alloc] initWithModule:@"youthPrivilege"] boolForKey:@"enabled"]; youthPrivilegeSwitch.translatesAutoresizingMaskIntoConstraints = NO; [youthPrivilegeSwitch addTarget:self action:@selector(toggleYouthPrivilege:) forControlEvents:UIControlEventValueChanged]; [youthPrivilege addSubview:youthPrivilegeSwitch];
 
     UIButton *whackMoleRow = [self settingsButtonWithTitle:@"森林打地鼠（移植）" detail:@"兼容模式：开始一局、打带能量球的地鼠、结算领能量" icon:@"hand.tap.fill" action:nil];
-    UISwitch *whackMoleSwitch = [[UISwitch alloc] init]; whackMoleSwitch.on = [[[AFConfig alloc] initWithModule:@"whackMole"] boolForKey:@"enabled"]; whackMoleSwitch.translatesAutoresizingMaskIntoConstraints = NO; [whackMoleSwitch addTarget:self action:@selector(toggleWhackMole:) forControlEvents:UIControlEventValueChanged]; [whackMoleRow addSubview:whackMoleSwitch];
 
     UIButton *energyRainRow = [self settingsButtonWithTitle:@"能量雨（移植）" detail:@"能量雨开局与结算（不含赠送好友与结束游戏任务）" icon:@"cloud.rain.fill" action:nil];
-    UISwitch *energyRainSwitch = [[UISwitch alloc] init]; energyRainSwitch.on = [[[AFConfig alloc] initWithModule:@"energyRain"] boolForKey:@"enabled"]; energyRainSwitch.translatesAutoresizingMaskIntoConstraints = NO; [energyRainSwitch addTarget:self action:@selector(toggleEnergyRain:) forControlEvents:UIControlEventValueChanged]; [energyRainRow addSubview:energyRainSwitch];
 
     UIButton *forestSignRow = [self settingsButtonWithTitle:@"森林签到（移植）" detail:@"活力值签到与森林七日签到" icon:@"calendar.badge.checkmark" action:nil];
     UISwitch *forestSignSwitch = [[UISwitch alloc] init]; forestSignSwitch.on = [[[AFConfig alloc] initWithModule:@"forestSign"] boolForKey:@"enabled"]; forestSignSwitch.translatesAutoresizingMaskIntoConstraints = NO; [forestSignSwitch addTarget:self action:@selector(toggleForestSign:) forControlEvents:UIControlEventValueChanged]; [forestSignRow addSubview:forestSignSwitch];
 
     UIButton *charityRow = [self settingsButtonWithTitle:@"公益捐赠（移植）" detail:@"用运动币向公益项目捐赠（不含捐步）" icon:@"heart.fill" action:nil];
-    UISwitch *charitySwitch = [[UISwitch alloc] init]; charitySwitch.on = [[[AFConfig alloc] initWithModule:@"charityDonate"] boolForKey:@"enabled"]; charitySwitch.translatesAutoresizingMaskIntoConstraints = NO; [charitySwitch addTarget:self action:@selector(toggleCharityDonate:) forControlEvents:UIControlEventValueChanged]; [charityRow addSubview:charitySwitch];
     
     [contentView addSubview:schedule]; [contentView addSubview:step]; [contentView addSubview:water]; [contentView addSubview:revive]; [contentView addSubview:earn]; [contentView addSubview:ocean]; [contentView addSubview:oceanTasks]; [contentView addSubview:reward]; [contentView addSubview:aiFish]; [contentView addSubview:farmTasks]; [contentView addSubview:manorTasks]; [contentView addSubview:patrolNew]; [contentView addSubview:goldenBean]; [contentView addSubview:ancientTree]; [contentView addSubview:insurance]; [contentView addSubview:bookRead]; [contentView addSubview:farmFeed]; [contentView addSubview:consumeGold]; [contentView addSubview:antStall]; [contentView addSubview:antOrchard]; [contentView addSubview:antDodo]; [contentView addSubview:antSports]; [contentView addSubview:koiTown]; [contentView addSubview:oceanTaskMod]; [contentView addSubview:greenFinance]; [contentView addSubview:merchantSvc]; [contentView addSubview:sesameAlchemy]; [contentView addSubview:gameCenter]; [contentView addSubview:youthPrivilege]; [contentView addSubview:whackMoleRow]; [contentView addSubview:energyRainRow]; [contentView addSubview:forestSignRow]; [contentView addSubview:charityRow];
     [NSLayoutConstraint activateConstraints:@[
@@ -1795,7 +1788,6 @@ static void installEarnEnergyCollector(id controller) {
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"芭芭农场·饲料任务（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleConsumeGold:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"consumeGold" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"消费金（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleAntStall:(UISwitch *)sender {
@@ -1811,7 +1803,6 @@ static void installEarnEnergyCollector(id controller) {
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"神奇物种（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleAntSports:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"antSports" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"蚂蚁运动·文体中心（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleAntOceanTasks:(UISwitch *)sender {
@@ -1823,7 +1814,6 @@ static void installEarnEnergyCollector(id controller) {
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"小镇（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleCharityDonate:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"charityDonate" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"公益捐赠（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleForestSign:(UISwitch *)sender {
@@ -1831,15 +1821,12 @@ static void installEarnEnergyCollector(id controller) {
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"森林签到（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleEnergyRain:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"energyRain" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"能量雨（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleWhackMole:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"whackMole" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"森林打地鼠（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleYouthPrivilege:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"youthPrivilege" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"青春特权（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleGameCenter:(UISwitch *)sender {
@@ -1851,7 +1838,6 @@ static void installEarnEnergyCollector(id controller) {
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"芝麻炼金（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleMerchantService:(UISwitch *)sender {
-    [AFPortBootstrap setModule:@"merchantService" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"商家服务（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleGreenFinance:(UISwitch *)sender {
