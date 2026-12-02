@@ -143,6 +143,7 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
     AFRpc *rpc = [AFRpc sharedClient];
     NSUInteger respondedAtStart = rpc.respondedCallCount;
     NSUInteger failuresAtStart = rpc.transportFailureCount;
+    NSUInteger blockedAtStart = rpc.blockedCallCount;
 
     AFRunCompletion wrapped = ^(AFRunOutcome outcome, NSString *_Nullable message) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -156,14 +157,21 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
         if (outcome == AFRunOutcomeSuccess) {
             NSUInteger responded = rpc.respondedCallCount - respondedAtStart;
             NSUInteger failures = rpc.transportFailureCount - failuresAtStart;
-            if (responded == 0 && failures > 0) {
+            NSUInteger blocked = rpc.blockedCallCount - blockedAtStart;
+            // A refused request is as much "nothing happened" as a timeout: it was
+            // never sent. Counting only timeouts let a module whose every call was
+            // refused by an open breaker report `success` (2026-12-03 log, six
+            // modules in a row).
+            NSUInteger deadCalls = failures + blocked;
+            if (responded == 0 && deadCalls > 0) {
                 outcome = AFRunOutcomeFailed;
                 NSString *reason = rpc.lastTransportError.length ? rpc.lastTransportError : @"无回包";
+                NSString *detail = blocked > 0 && failures == 0
+                    ? [NSString stringWithFormat:@"%lu 次请求被熔断拦下：%@", (unsigned long)blocked, reason]
+                    : [NSString stringWithFormat:@"%lu 次请求全部未通：%@", (unsigned long)deadCalls, reason];
                 message = message.length
-                    ? [NSString stringWithFormat:@"%@（%lu 次请求全部未通：%@）",
-                                                 message, (unsigned long)failures, reason]
-                    : [NSString stringWithFormat:@"%lu 次请求全部未通：%@",
-                                                 (unsigned long)failures, reason];
+                    ? [NSString stringWithFormat:@"%@（%@）", message, detail]
+                    : detail;
             }
         }
 

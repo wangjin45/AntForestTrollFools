@@ -153,10 +153,21 @@ static AFRpcScene *AFRpcSceneForOperationName(NSString *operationType) {
     if ([lower containsString:@"lottery"] || [lower containsString:@"exchangevitality"]) {
         return [AFRpcScene sceneWithKey:AFSceneLottery];
     }
-    // `antforest`, `antiep`, `antieptask`, `greenmatrix`, `insmarketingbff`,
-    // `antbook`, `antdodo`, `antlion` … these all hang off pages whose entry is
-    // the forest home, and the original plugin uses the same default.
-    return [AFRpcScene sceneWithKey:AFSceneForest];
+    // Only operations that genuinely live on the forest home page default there.
+    //
+    // The upstream plugin can send everything to the forest home because it talks
+    // to MTop directly. Here the request rides on one page's JS queue, and a page
+    // that does not know the operation drops the message without a word. The
+    // 2026-12-03 device log is the proof: `insmarketingbff.bean.querySignInProcess`
+    // took the forest default and burned 8 s per attempt.
+    if ([lower containsString:@"antforest"] ||
+        [lower containsString:@"greenmatrix"] ||
+        [lower containsString:@"antiep"]) {
+        return [AFRpcScene sceneWithKey:AFSceneForest];
+    }
+    // Unknown: no page can carry it, so the transport fails immediately instead of
+    // guessing. This is the honest answer, and it does not trip any breaker.
+    return nil;
 }
 
 + (nullable instancetype)sceneForOperation:(NSString *)operationType
@@ -369,15 +380,24 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
 
 @property (atomic, assign, readwrite) NSUInteger respondedCallCount;
 @property (atomic, assign, readwrite) NSUInteger transportFailureCount;
+@property (atomic, assign, readwrite) NSUInteger blockedCallCount;
 @property (atomic, copy, readwrite, nullable) NSString *lastTransportError;
 @property (atomic, copy, readwrite, nullable) NSString *lastUsedRoute;
 
-/// Consecutive transport failures with no reply in between. Tripping the breaker
-/// stops a single dead sweep from spending the full timeout on every remaining
-/// call: nothing can arrive while no page is open, so waiting again is pure
-/// delay.
-@property (atomic, assign) NSUInteger consecutiveTransportFailures;
-@property (atomic, assign) NSTimeInterval circuitOpenUntil;
+/// Consecutive transport failures with no reply in between, **per scene**.
+///
+/// This used to be a single counter. One operation that no open page could answer
+/// then froze every other module for a minute, because the breaker is consulted
+/// before a request is even dispatched. The device log of 2026-12-03 shows exactly
+/// that: an insurance RPC (`insmarketingbff.bean.querySignInProcess`) aimed at the
+/// forest home page timed out once, and every module behind it -- game center, town,
+/// ocean, dodo, orchard, sign-in -- reported "通道刚连续失败，已暂停重试" without
+/// having sent anything.
+///
+/// Keyed by scene key; the empty string is the bucket for requests whose scene
+/// could not be determined.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *sceneConsecutiveFailures;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *sceneCircuitOpenUntil;
 
 /// Legacy JS-queue path, used when the bridge lacks native dispatch.
 - (void)legacyCallOperation:(NSString *)operationType
@@ -420,10 +440,18 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
         _cancelled = NO;
         _pendingCallbacks = [NSMutableDictionary dictionary];
         _allowsLegacyFlushFallback = YES;
-        _allowsCrossSceneFallback = YES;
+        // Off. On iOS the bridge is a per-page JS queue: a page that does not know
+        // the operation drops the message and the caller waits out the full
+        // timeout for nothing. The device log shows every cross-scene attempt
+        // timing out (`goldenbean.index` 5.0 s, `insmarketingbff` 8.0 s) and none
+        // succeeding, so this only ever cost time and poisoned the breaker.
+        _allowsCrossSceneFallback = NO;
         _preferLegacyTransport = YES;
         _respondedCallCount = 0;
         _transportFailureCount = 0;
+        _blockedCallCount = 0;
+        _sceneConsecutiveFailures = [NSMutableDictionary dictionary];
+        _sceneCircuitOpenUntil = [NSMutableDictionary dictionary];
     }
     return self;
 }
@@ -515,13 +543,17 @@ static __weak id AFLastLiveBridge = nil;
     }
 
     AFRpcScene *wanted = [AFRpcScene sceneWithKey:sceneKey ?: @""];
+    // A request that cannot be placed on a page has nowhere to go. Falling back
+    // to "whatever page happens to be open" is how an insurance RPC
+    // (`insmarketingbff.bean.querySignInProcess`) ended up in the forest home's
+    // queue on 2026-12-03 and timed out for 8 s, taking the whole sweep with it.
+    if (!wanted) return nil;
     NSString *matchedURL = nil;
     id exact = [self bridgeMatchingScene:wanted url:&matchedURL];
     if (exact) {
         if (urlOut) *urlOut = matchedURL;
         return exact;
     }
-    if (!wanted) return nil;
 
     // The scene is not open. Sending through an unrelated page usually just
     // disappears, so this is opt-in, logged once, and never silent.
@@ -547,7 +579,10 @@ static __weak id AFLastLiveBridge = nil;
 }
 
 - (nullable id)resolveBridge {
-    return [self liveBridgeForScene:nil url:NULL];
+    // Diagnostics only ("is any page open at all"). Dispatching goes through
+    // `liveBridgeForScene:`, which refuses to use a page it cannot place the
+    // request on.
+    return [self bridgeMatchingScene:nil url:NULL];
 }
 
 - (BOOL)sceneIsOpen:(nullable NSString *)sceneKey {
@@ -644,39 +679,50 @@ static __weak id AFLastLiveBridge = nil;
 
 #pragma mark Failure bookkeeping
 
-- (void)recordTransportFailure:(NSError *)error {
+- (NSString *)breakerKeyForScene:(nullable NSString *)sceneKey {
+    return sceneKey.length ? sceneKey : @"";
+}
+
+- (void)recordTransportFailure:(NSError *)error scene:(nullable NSString *)sceneKey {
     @synchronized (self) {
         self.transportFailureCount = self.transportFailureCount + 1;
         if (error.localizedDescription.length) {
             self.lastTransportError = error.localizedDescription;
         }
 
-        // Three misses in a row without a single reply means the transport is
-        // not going to answer this sweep. Stop paying the timeout for it.
-        self.consecutiveTransportFailures = self.consecutiveTransportFailures + 1;
-        if (self.consecutiveTransportFailures >= 3) {
+        // Three misses in a row without a single reply means this page is not
+        // going to answer this sweep. Stop paying the timeout for it -- but only
+        // for the scene that actually failed.
+        NSString *key = [self breakerKeyForScene:sceneKey];
+        NSUInteger next = [self.sceneConsecutiveFailures[key] unsignedIntegerValue] + 1;
+        self.sceneConsecutiveFailures[key] = @(next);
+        if (next >= 3) {
             NSTimeInterval now = [NSDate date].timeIntervalSince1970;
-            if (self.circuitOpenUntil < now) {
-                self.circuitOpenUntil = now + 60.0;
-                NSLog(@"[AFRpc] 连续 %lu 次请求没有回包，暂停 60 秒再试（%@）",
-                      (unsigned long)self.consecutiveTransportFailures,
+            NSTimeInterval openUntil = [self.sceneCircuitOpenUntil[key] doubleValue];
+            if (openUntil < now) {
+                self.sceneCircuitOpenUntil[key] = @(now + 60.0);
+                NSLog(@"[AFRpc] 场景 %@ 连续 %lu 次无回包，暂停该场景 60 秒（%@）",
+                      key.length ? key : @"(未知)",
+                      (unsigned long)next,
                       self.lastTransportError ?: @"无回包");
             }
         }
     }
 }
 
-- (void)recordResponded {
+- (void)recordRespondedForScene:(nullable NSString *)sceneKey {
     @synchronized (self) {
         self.respondedCallCount = self.respondedCallCount + 1;
-        self.consecutiveTransportFailures = 0;
+        // Only this scene recovered; the others keep their own history.
+        self.sceneConsecutiveFailures[[self breakerKeyForScene:sceneKey]] = @0;
     }
 }
 
-/// `YES` while the breaker is open, i.e. a request would certainly time out.
-- (BOOL)circuitIsOpen {
+/// `YES` while the breaker is open for `sceneKey`, i.e. a request would certainly
+/// time out. Scenes are independent: a dead page must not silence a live one.
+- (BOOL)circuitIsOpenForScene:(nullable NSString *)sceneKey {
     NSTimeInterval now = [NSDate date].timeIntervalSince1970;
-    return self.circuitOpenUntil > now;
+    return [self.sceneCircuitOpenUntil[[self breakerKeyForScene:sceneKey]] doubleValue] > now;
 }
 
 - (NSError *)transportErrorWithCode:(AFRpcErrorCode)code message:(NSString *)message {
@@ -704,18 +750,9 @@ static __weak id AFLastLiveBridge = nil;
 
     if (operationType.length == 0) {
         NSError *error = [self transportErrorWithCode:AFRpcErrorBadResponse message:@"empty operationType"];
-        [self recordTransportFailure:error];
+        // Deliberately not recorded: nothing was dispatched, so this must not count
+        // toward a breaker whose job is to measure dead pages.
         completion(nil, error);
-        return;
-    }
-
-    if ([self circuitIsOpen]) {
-        // Not recorded as a failure: the breaker's own 60 s window decides when
-        // to try again, and counting these would keep pushing it out.
-        NSString *message = [NSString stringWithFormat:
-                                @"RPC 通道刚连续失败，已暂停重试（最近错误：%@）",
-                                self.lastTransportError ?: @"无回包"];
-        completion(nil, [self transportErrorWithCode:AFRpcErrorCircuitOpen message:message]);
         return;
     }
 
@@ -727,17 +764,36 @@ static __weak id AFLastLiveBridge = nil;
         resolvedScene = inferred.key;
     }
 
+    // Resolved before the breaker is consulted, because the breaker is per scene.
+    if ([self circuitIsOpenForScene:resolvedScene]) {
+        // Not recorded as a failure: the breaker's own 60 s window decides when
+        // to try again, and counting these would keep pushing it out.
+        AFRpcScene *blockedScene = [AFRpcScene sceneWithKey:resolvedScene ?: @""];
+        NSString *where = blockedScene.displayName.length ? blockedScene.displayName : (resolvedScene ?: @"当前");
+        NSString *message = [NSString stringWithFormat:
+                                @"「%@」通道刚连续失败，已暂停重试（最近错误：%@）",
+                                where,
+                                self.lastTransportError ?: @"无回包"];
+        // Refused, not sent. Counted separately so the module report can say
+        // "nothing got through" without feeding its own breaker.
+        self.blockedCallCount = self.blockedCallCount + 1;
+        completion(nil, [self transportErrorWithCode:AFRpcErrorCircuitOpen message:message]);
+        return;
+    }
+
     NSString *pageURL = nil;
     id bridge = [self liveBridgeForScene:resolvedScene url:&pageURL];
     if (!bridge) {
-        AFRpcScene *requestedScene = [AFRpcScene sceneWithKey:resolvedScene];
+        AFRpcScene *requestedScene = [AFRpcScene sceneWithKey:resolvedScene ?: @""];
         NSString *sceneName = requestedScene.displayName;
         if (sceneName.length == 0) sceneName = resolvedScene.length ? resolvedScene : @"对应业务";
         NSString *message = [NSString stringWithFormat:
                                 @"%@ 需要「%@」页面，但当前没有任何已打开的 H5 页面（打开对应页面后重试）",
                                 operationType, sceneName];
         NSError *error = [self transportErrorWithCode:AFRpcErrorSceneNotOpen message:message];
-        [self recordTransportFailure:error];
+        // Not a transport failure. A closed page is a routing answer, and there is
+        // no timeout behind it -- counting these made a sweep over a dozen closed
+        // modules look like a dead channel and opened the breaker on everything.
         completion(nil, error);
         return;
     }
@@ -780,7 +836,7 @@ static __weak id AFLastLiveBridge = nil;
         }
         NSError *error = [self transportErrorWithCode:AFRpcErrorNoNativeDispatch
                                               message:@"bridge does not support callHandler:data:responseCallback:"];
-        [self recordTransportFailure:error];
+        // Capability mismatch, not a timeout: nothing was sent.
         completion(nil, error);
         return;
     }
@@ -803,9 +859,9 @@ static __weak id AFLastLiveBridge = nil;
             finished = YES;
 
             if (response) {
-                [weakSelf recordResponded];
+                [weakSelf recordRespondedForScene:resolvedScene];
             } else {
-                [weakSelf recordTransportFailure:error];
+                [weakSelf recordTransportFailure:error scene:resolvedScene];
             }
 
             BOOL retry = (response == nil);
@@ -817,7 +873,7 @@ static __weak id AFLastLiveBridge = nil;
                 [weakSelf callOperation:operationType
                             requestData:requestData
                                   extra:extra
-                                  scene:sceneKey
+                                  scene:resolvedScene
                              completion:completion];
                 return;
             }
@@ -895,10 +951,16 @@ static __weak id AFLastLiveBridge = nil;
                  completion:(AFRpcCompletion)completion {
     // A retry lands here directly, so the breaker has to be checked here too;
     // otherwise the third timeout would still be followed by one more attempt.
-    if ([self circuitIsOpen]) {
+    if ([self circuitIsOpenForScene:sceneKey]) {
+        AFRpcScene *blockedScene = [AFRpcScene sceneWithKey:sceneKey ?: @""];
+        NSString *where = blockedScene.displayName.length ? blockedScene.displayName : (sceneKey ?: @"当前");
         NSString *message = [NSString stringWithFormat:
-                                @"RPC 通道刚连续失败，已暂停重试（最近错误：%@）",
+                                @"「%@」通道刚连续失败，已暂停重试（最近错误：%@）",
+                                where,
                                 self.lastTransportError ?: @"无回包"];
+        // Refused, not sent. Counted separately so the module report can say
+        // "nothing got through" without feeding its own breaker.
+        self.blockedCallCount = self.blockedCallCount + 1;
         completion(nil, [self transportErrorWithCode:AFRpcErrorCircuitOpen message:message]);
         return;
     }
@@ -908,14 +970,13 @@ static __weak id AFLastLiveBridge = nil;
     if (!bridge || ![bridge respondsToSelector:@selector(_doFlushMessageQueue:url:)]) {
         NSError *error = [self transportErrorWithCode:AFRpcErrorNoBridge
                                               message:@"没有可用页面承载该请求（_doFlushMessageQueue 不可用）"];
-        [self recordTransportFailure:error];
+        // Nothing was pushed anywhere; this is a routing answer, not a dead page.
         completion(nil, error);
         return;
     }
     if (!url.length) {
         NSError *error = [self transportErrorWithCode:AFRpcErrorSceneNotOpen
                                               message:@"页面已关闭，找不到可用的页面 URL"];
-        [self recordTransportFailure:error];
         completion(nil, error);
         return;
     }
@@ -943,7 +1004,7 @@ static __weak id AFLastLiveBridge = nil;
     if (!text.length) {
         NSError *error = [self transportErrorWithCode:AFRpcErrorBadResponse
                                               message:@"could not serialise the fallback message"];
-        [self recordTransportFailure:error];
+        // Local serialisation problem: no page was involved.
         completion(nil, error);
         return;
     }
@@ -955,9 +1016,9 @@ static __weak id AFLastLiveBridge = nil;
         if (finished) return;
         finished = YES;
         if (response) {
-            [weakSelf recordResponded];
+            [weakSelf recordRespondedForScene:sceneKey];
         } else {
-            [weakSelf recordTransportFailure:error];
+            [weakSelf recordTransportFailure:error scene:sceneKey];
         }
 
         // Only a timeout is worth a second attempt. "No page" and "page closed"

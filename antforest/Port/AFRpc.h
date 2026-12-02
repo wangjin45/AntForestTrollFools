@@ -226,9 +226,10 @@ extern NSString *const AFSceneGoldenBean;  ///< 金豆页面
 /// Bridge + page URL for a scene.
 ///
 /// A bridge is only returned when its page is still alive, i.e. the manager can
-/// still read a URL off it. `sceneKey == nil` accepts any live page; a non-nil
-/// key prefers a page whose URL matches that scene, and falls back to any live
-/// page only when `allowsCrossSceneFallback` is `YES` (see below).
+/// still read a URL off it. A `nil` or unknown scene returns `nil`: a request
+/// that cannot be placed on a page has nowhere to go. A non-nil key matches a
+/// page whose URL belongs to that scene, and falls back to any live page only
+/// when `allowsCrossSceneFallback` is `YES` (see below).
 - (nullable id)liveBridgeForScene:(nullable NSString *)sceneKey
                               url:(NSString *_Nullable *_Nullable)urlOut;
 
@@ -239,10 +240,14 @@ extern NSString *const AFSceneGoldenBean;  ///< 金豆页面
 /// install log and for on-device triage.
 - (NSString *)sceneReport;
 
-/// When `YES` (default) a request whose own scene is not open may still be sent
-/// through whatever page *is* open, with a shorter timeout and a warning in the
-/// log. Kept on because some businesses answer on any page of the same app; turn
-/// it off to enforce strict scene isolation.
+/// When `YES` a request whose own scene is not open may still be sent through
+/// whatever page *is* open, with a shorter timeout and a warning in the log.
+///
+/// **Default is `NO`.** On iOS the bridge is a per-page JS queue, so a page that
+/// does not know the operation silently drops the message and the caller waits
+/// out the timeout. The 2026-12-03 device log shows every cross-scene attempt
+/// timing out and none succeeding, so the fallback only cost time -- and the
+/// failures it produced used to trip a breaker that silenced every other module.
 @property (atomic, assign) BOOL allowsCrossSceneFallback;
 
 /// `YES` when `resolveBridge` found an object that supports the native
@@ -289,6 +294,14 @@ extern NSString *const AFSceneGoldenBean;  ///< 金豆页面
 @property (atomic, assign, readonly) NSUInteger respondedCallCount;
 /// Requests that never reached a page or never got an answer.
 @property (atomic, assign, readonly) NSUInteger transportFailureCount;
+/// Requests refused by an open breaker without being sent.
+///
+/// Kept apart from `transportFailureCount` because they must not count toward
+/// tripping the breaker (that would extend its own window), but they are just as
+/// much a "nothing happened" result. Without this, a module whose every request
+/// was refused still reported `success`, which is exactly what the 2026-12-03
+/// log shows for six modules in a row.
+@property (atomic, assign, readonly) NSUInteger blockedCallCount;
 /// Text of the most recent transport failure, for the module summary.
 @property (atomic, copy, readonly, nullable) NSString *lastTransportError;
 /// Description of the route the last request used, e.g.
