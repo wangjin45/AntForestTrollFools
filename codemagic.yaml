@@ -24,17 +24,57 @@ workflows:
           # a stale binary cannot be published as this build's output.
           make clean
 
-          # The clang driver compiles ~20 sources as parallel jobs, so the
-          # diagnostics for the first failing file do not necessarily land next to
-          # its neighbours. Two runs in a row ended on a `6 warnings generated.`
-          # line followed by `make: *** [...] Error 1`, with the actual `error:`
-          # dozens of screens above whatever the log viewer was showing. Capture
-          # the whole log and re-print the error blocks at the very end, where
-          # truncation cannot reach them.
+          # A build that fails has to leave a readable diagnosis, and a build that
+          # hangs has to be killed. Both were learned the hard way: two runs ended
+          # on `6 warnings generated.` followed by `make: *** [...] Error 1`, with
+          # the real `error:` dozens of screens above the visible tail, so the
+          # diagnostics are re-printed at the very end where truncation cannot
+          # reach them; and one run sat for two hours on a single clang
+          # invocation, so the wall clock is bounded here as well.
+          #
+          # `make all` used to hand all 51 sources to one clang invocation, which
+          # forks a job per core: eight Objective-C translation units resident at
+          # once on an 8 GB runner, one of them the 8.5k-line AntForestManager.m.
+          # The step then printed one `clang ...` line and produced nothing else
+          # for two hours -- past the 60-minute max_build_duration, so that cap is
+          # not something to lean on either. The Makefile now compiles one object
+          # per source, so -j is the only knob that decides how much memory is in
+          # play; 4 leaves margin on 8 GB. The 40-minute kill switch is ours
+          # because the platform's did not fire, and a step that hangs is worse
+          # than a step that fails: it teaches nothing.
           set +e
-          make all 2>&1 | tee /tmp/build.log
-          status=${PIPESTATUS[0]:-$?}
+          make -j4 all > /tmp/build.log 2>&1 &
+          mpid=$!
+          deadline=$(( $(date +%s) + 2400 ))
+          timedout=0
+          while kill -0 "$mpid" 2>/dev/null; do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo ">>> build exceeded 40 minutes, killing it"
+              kill -TERM "$mpid" 2>/dev/null
+              sleep 20
+              kill -9 "$mpid" 2>/dev/null
+              timedout=1
+              break
+            fi
+            sleep 20
+            echo "  .. $(tail -n 1 /tmp/build.log 2>/dev/null)"
+          done
+          wait "$mpid"
+          status=$?
           set -e
+
+          if [ "$timedout" -eq 1 ]; then
+            echo
+            echo "================ BUILD TIMED OUT (40 min) ================"
+            echo "--- compiles in flight when it was killed ---"
+            grep -E '^  CC  ' /tmp/build.log | tail -n 8 || true
+            echo "--- how far it got ---"
+            echo "objects compiled: $(grep -cE '^  CC  ' /tmp/build.log || true)"
+            echo "--- last 15 lines ---"
+            tail -n 15 /tmp/build.log
+            echo "========================================================="
+            exit 1
+          fi
 
           if [ "$status" -ne 0 ]; then
             echo
@@ -56,6 +96,8 @@ workflows:
             exit "$status"
           fi
           echo "make all finished, status=0"
+          echo "objects compiled: $(grep -cE '^  CC  ' /tmp/build.log || true)"
+          grep -E '^  (LD|LIPO) ' /tmp/build.log || true
 
       - name: Show artifacts
         script: |
