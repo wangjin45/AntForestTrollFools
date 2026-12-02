@@ -234,26 +234,46 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
     self.explicitURL = [url copy];
 }
 
+// Last bridge that dispatched successfully. Several page bridges are weak refs, so
+// background modules lose them when the H5 page closes; remembering the last good one
+// is what lets a timer-driven module keep working.
+static id AFLastResolvedBridge = nil;
+
 #pragma mark Bridge resolution
 
 - (nullable id)resolveBridge {
     if (self.explicitBridge) return self.explicitBridge;
 
     AntForestManager *manager = [AntForestManager sharedInstance];
-    if (!manager) return nil;
+    if (!manager) return AFLastResolvedBridge;
 
-    // Prefer a bridge that can dispatch natively; the H5-page-specific bridges
-    // are all RVKJsBridge subclasses so any of them qualifies.
+    // Any RVKJsBridge subclass can dispatch; the per-page bridges are weak, so a
+    // module running on its own timer often finds them nil after the H5 page closed.
+    // Collect every bridge the plugin currently knows about, then fall back to the
+    // last one that actually worked.
     NSMutableArray<id> *candidates = [NSMutableArray array];
     if (manager.jsBridge) [candidates addObject:manager.jsBridge];
     if (manager.rewardTaskBridge) [candidates addObject:manager.rewardTaskBridge];
+    for (id pageBridge in @[manager.oceanBridge ?: [NSNull null],
+                            manager.farmBridge ?: [NSNull null],
+                            manager.aiFishBridge ?: [NSNull null],
+                            manager.monopolyBridge ?: [NSNull null],
+                            manager.lotteryBridge ?: [NSNull null],
+                            manager.manorBridge ?: [NSNull null]]) {
+        if (pageBridge != [NSNull null]) [candidates addObject:pageBridge];
+    }
 
+    id chosen = nil;
     for (id candidate in candidates) {
         if ([candidate respondsToSelector:@selector(callHandler:data:responseCallback:)]) {
-            return candidate;
+            chosen = candidate;
+            break;
         }
     }
-    return candidates.firstObject;
+    if (!chosen) chosen = candidates.firstObject;
+    if (!chosen) chosen = AFLastResolvedBridge;
+    if (chosen) AFLastResolvedBridge = chosen;
+    return chosen;
 }
 
 - (BOOL)hasNativeDispatch {
