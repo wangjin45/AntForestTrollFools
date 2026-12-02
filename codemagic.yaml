@@ -111,11 +111,16 @@ workflows:
       - name: Assert the dylib contains the port
         script: |
           f=build/AntForestPort-v3.2.8-iOS14.dylib
-          # Only string literals are reliable here: function symbols may be stripped
-          # or prefixed by the linker, so checking for one (AFGenRandomString) once
-          # failed a build that had in fact compiled correctly. These three are
-          # literals in the ported sources and absent from the upstream binary.
-          for marker in AFPort omegakoiTown charityDonate; do
+          # Only strings that survive into the Mach-O are usable here: ObjC class
+          # names (__objc_classname) and NSString literals (__cstring). Function
+          # symbols may be stripped, so checking for one (AFGenRandomString) once
+          # failed a build that had in fact compiled correctly.
+          #
+          # `charityDonate` was in this list until the module was dropped; the
+          # marker outlived the code it was checking for, so a good build
+          # (2026-12-03, Build dylibs 23 s) was failed by it. Keep this list in
+          # sync with the modules that actually exist.
+          for marker in AFPort omegakoiTown AFTaskModule; do
             if ! strings -a "$f" | grep -q "$marker"; then
               echo "built dylib does not contain '$marker' -- not this port"
               exit 1
