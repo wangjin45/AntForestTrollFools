@@ -577,3 +577,14 @@ for field in 'currentSignKey' 'signRecords' 'continuousCount'; do
     fi
 done
 
+
+# `self.foo(arg)` is not Objective-C: dot syntax only reaches zero-argument
+# methods, and calling the result is a compile error ("called object type
+# 'NSString *' is not a function or function pointer"). It looks enough like a
+# message send to survive review, so check for it mechanically.
+# Block-typed properties are the one legitimate case, and the port has none.
+if grep -Rn --include=*.m --include=*.h -E 'self\.[A-Za-z_][A-Za-z0-9_]*\(' antforest/Port/ >/tmp/af_dotcall 2>/dev/null; then
+    echo "dot syntax used as a message send (won't compile):" >&2
+    cat /tmp/af_dotcall >&2
+    exit 1
+fi

@@ -506,7 +506,7 @@ static __weak id AFLastLiveBridge = nil;
     if (urlOut) *urlOut = nil;
 
     if (self.explicitBridge) {
-        NSString *explicitPageURL = self.pageURLForBridge(self.explicitBridge);
+        NSString *explicitPageURL = [self pageURLForBridge:self.explicitBridge];
         if (explicitPageURL.length || self.explicitURL.length) {
             if (urlOut) *urlOut = self.explicitURL.length ? self.explicitURL : explicitPageURL;
             return self.explicitBridge;
