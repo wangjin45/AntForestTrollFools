@@ -22,6 +22,12 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
 
 @implementation AFTaskModule
 
+- (instancetype)init {
+    // Base-class fallback so the inherited `init` is never a bare NSObject one.
+    // Every concrete module overrides this and calls the designated initializer.
+    return [self initWithIdentifier:@"unnamed" title:@"未命名模块" summary:@""];
+}
+
 - (instancetype)initWithIdentifier:(NSString *)identifier
                              title:(NSString *)title
                            summary:(NSString *)summary {

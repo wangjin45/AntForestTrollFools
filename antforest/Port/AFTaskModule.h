@@ -49,8 +49,15 @@ typedef void (^AFRunCompletion)(AFRunOutcome outcome, NSString *_Nullable messag
 
 - (instancetype)initWithIdentifier:(NSString *)identifier
                              title:(NSString *)title
-                           summary:(NSString *)summary NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
+                           summary:(NSString *)summary;
+
+/// Subclasses override this and call `initWithIdentifier:title:summary:`.
+///
+/// It is intentionally *not* marked NS_UNAVAILABLE: every module defines its own
+/// `-init` (to declare config fields and the run interval) and builds itself with
+/// `[[XxxTask alloc] init]`. Marking it unavailable in this header made all 21 of
+/// those call sites a compile error.
+- (instancetype)init;
 
 /// Register a config field. Call from `init` before returning.
 - (void)declareField:(AFField *)field;
