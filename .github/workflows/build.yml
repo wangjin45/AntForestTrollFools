@@ -63,7 +63,16 @@ jobs:
           # The upstream repo ships prebuilt dylibs that predate this port. If one of
           # them slipped through, the binary would build and upload fine while
           # containing none of the new modules. These markers only exist in ported code.
-          for marker in AFPort AFGenRandomString omegakoiTown charityDonate; do
+          #
+          # Every marker below must be a string that actually lands in the Mach-O:
+          # an ObjC class name (__objc_classname) or an NSString literal (__cstring).
+          # The previous list started with `AFPort`, which appears in the sources only
+          # inside `#import "AFPortBootstrap.h"` -- a header name, never a binary
+          # string. That marker could not match in any build, so this step failed on
+          # every run that reached it (2026-12-02 4f431bd and 9e821ca both compiled
+          # cleanly in ~75 s and were failed here), which read as "the port never
+          # compiles" for a whole day.
+          for marker in AFRpc omegakoiTown AFTaskModule; do
             if ! strings -a "$f" | grep -q "$marker"; then
               echo "::error file=$f::built dylib does not contain '$marker' -- it is not this port"
               exit 1
@@ -129,8 +138,12 @@ jobs:
 
           exit "$fail"
 
+      # Uploads run on `always()` rather than only on success: the dylib is the one
+      # thing worth having from a red run. Before this, a failure in the assertion
+      # above skipped every upload, so a build that had actually produced a good
+      # binary left no artifact behind and there was nothing to test on device.
       - name: Upload iOS 14 dylib
-        if: steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AntForestPort-iOS14-dylib
@@ -139,7 +152,7 @@ jobs:
           retention-days: 30
 
       - name: Upload iOS 15+ dylib
-        if: steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AntForestPort-iOS15-dylib
@@ -148,7 +161,7 @@ jobs:
           retention-days: 30
 
       - name: Upload checksums
-        if: steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success'
         run: |
           set -euo pipefail
           shasum -a 256 build/AntForestPort-v3.2.8.dylib build/AntForestPort-v3.2.8-iOS14.dylib > build/SHA256SUMS.txt
@@ -156,7 +169,7 @@ jobs:
           cat build/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload checksums artifact
-        if: steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AntForestPort-checksums
