@@ -3,15 +3,16 @@
 > 来源：<https://github.com/Dragon813/Sesame-GR>（Android Xposed 模块，GPL-3.0）
 > 规模：`model/task` 下 17 个包、约 42 个功能类、约 4.6 万行 Java。
 
-**重要前提**：本仓库的 21 个移植模块当前在真机上**不能工作**。原因是 RPC 响应通道没打通
-（`callHandler:` 只返回事件回执，`_doFlushMessageQueue:` 又因页面 URL 不匹配而超时）。
-下面「已移植」只表示代码已翻译过来，**不表示功能可用**。
+**重要前提**：本表仍是上游 21 项的视角，但仓库当前只注册 **14 个**模块（7 项已按需求删除，
+见文末）。RPC 通道已按场景改造（见 `docs/WORKBUDDY-HANDOFF.md` §4），但**尚未真机确认**：
+这些请求必须通过对应业务的 H5 页面才发得出去。下面「已移植」只表示代码已翻译过来，
+**不表示功能已在真机验证可用**。
 
 按用途分成四组，方便决定去留。
 
 ---
 
-## A. 已移植（21 个模块）
+## A. 已移植（仓库内 14 个模块；下表为上游全集视角）
 
 | # | 功能 | 上游源码 | 行数 | 状态 | 备注 |
 |---|---|---|---:|---|---|
@@ -20,22 +21,22 @@
 | 3 | 蚂蚁保障 | `antMember/AntInsurance` | 135 | 已移植 | 安心豆/福利抽奖 |
 | 4 | 读书听书 | `antBookRead/AntBookRead` | 218 | 已移植 | 依赖已有书籍 |
 | 5 | 芭芭农场·饲料 | `antFarm/AntFarm` | 5023 | **部分** | 只做饲料任务+种植，缺小鸡厨房等 |
-| 6 | 消费金 | `consumeGold/ConsumeGold` | 190 | 已移植 | 代币兑换 |
+| 6 | 消费金 | `consumeGold/ConsumeGold` | 190 | 已删除 | 用户不要 |
 | 7 | 蚂蚁新村 | `antStall/AntStall` | 1442 | 已移植 | 需已开通 |
 | 8 | 果园任务 | `antOrchard/AntOrchard` | 2204 | **部分** | 任务+自动种植，缺游戏停留 |
 | 9 | 神奇物种 | `antDodo/AntDodo` | 1356 | 已移植 | 任务/抽卡/图鉴 |
-| 10 | 文体中心 | `antSports/AntSports` | 3085 | **部分** | 只做文体中心，缺捐步/路径 |
+| 10 | 文体中心 | `antSports/AntSports` | 3085 | 已删除 | 用户不要 |
 | 11 | 蚂蚁小镇 | `omegakoiTown/OmegakoiTown` | 188 | 已移植 | 签到/房屋/任务 |
 | 12 | 神奇海洋 | `antOcean/AntOcean` | 1826 | **部分** | 任务/答题/摸鱼/证书/复刻；缺清理海域 |
 | 13 | 绿色经营 | `greenFinance/GreenFinance` | 470 | **部分** | 上游源码缺两个接口，签到/任务不可用 |
-| 14 | 商家服务 | `antMember/MerchantService` | 245 | 已移植 | 需已开通 |
+| 14 | 商家服务 | `antMember/MerchantService` | 245 | 已删除 | 用户不要 |
 | 15 | 芝麻炼金 | `antMember/SesameAlchemy` | 927 | 已移植 | 宝箱/签到/积分 |
 | 16 | 游戏中心 | `antMember/GameCenter` | 1530 | **部分** | 乐豆签到，缺 P2E |
-| 17 | 青春特权 | `antMember/YouthPrivilege` | 543 | 已移植 | 任务领取 |
-| 18 | 森林打地鼠 | `antForest/WhackMole` | 331 | 已移植 | 原生接口版 |
-| 19 | 能量雨 | `antForest/AntForestV2`（片段） | — | 已移植 | 自动玩 |
+| 17 | 青春特权 | `antMember/YouthPrivilege` | 543 | 已删除 | 用户不要 |
+| 18 | 森林打地鼠 | `antForest/WhackMole` | 331 | 已删除 | 用户不要 |
+| 19 | 能量雨 | `antForest/AntForestV2`（片段） | — | 已删除 | 用户不要 |
 | 20 | 森林签到 | `antForest/AntForestV2`（片段） | — | 已移植 | 7日签到 |
-| 21 | 公益捐赠 | `antForest/AntForestV2`（片段） | — | 已移植 | 默认关闭 |
+| 21 | 公益捐赠 | `antForest/AntForestV2`（片段） | — | 已删除 | 用户不要 |
 
 ---
 
