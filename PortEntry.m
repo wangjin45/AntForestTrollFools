@@ -1575,8 +1575,6 @@ static void installEarnEnergyCollector(id controller) {
     UIButton *farmFeed = [self settingsButtonWithTitle:@"芭芭农场·饲料任务（移植）" detail:@"农场每日签到、申报未完成饲料任务并领取奖励（不含厨房与游戏任务）" icon:@"carrot.fill" action:nil];
     UISwitch *farmFeedSwitch = [[UISwitch alloc] init]; farmFeedSwitch.on = [[[AFConfig alloc] initWithModule:@"antFarm.feedTasks"] boolForKey:@"enabled"]; farmFeedSwitch.translatesAutoresizingMaskIntoConstraints = NO; [farmFeedSwitch addTarget:self action:@selector(toggleAntFarmFeed:) forControlEvents:UIControlEventValueChanged]; [farmFeed addSubview:farmFeedSwitch];
 
-    UIButton *consumeGold = [self settingsButtonWithTitle:@"消费金（移植）" detail:@"消费金签到开箱、五组任务场景申报与领奖、投币抽奖" icon:@"dollarsign.circle.fill" action:nil];
-
     UIButton *antStall = [self settingsButtonWithTitle:@"蚂蚁新村（移植）" detail:@"进入新村、每日签到、任务申报与领奖、收取肥料" icon:@"building.2.fill" action:nil];
     UISwitch *antStallSwitch = [[UISwitch alloc] init]; antStallSwitch.on = [[[AFConfig alloc] initWithModule:@"antStall"] boolForKey:@"enabled"]; antStallSwitch.translatesAutoresizingMaskIntoConstraints = NO; [antStallSwitch addTarget:self action:@selector(toggleAntStall:) forControlEvents:UIControlEventValueChanged]; [antStall addSubview:antStallSwitch];
 
@@ -1585,8 +1583,6 @@ static void installEarnEnergyCollector(id controller) {
 
     UIButton *antDodo = [self settingsButtonWithTitle:@"神奇物种（移植）" detail:@"每日抽卡、物种任务申报与已完成任务领奖" icon:@"pawprint.fill" action:nil];
     UISwitch *antDodoSwitch = [[UISwitch alloc] init]; antDodoSwitch.on = [[[AFConfig alloc] initWithModule:@"antDodo"] boolForKey:@"enabled"]; antDodoSwitch.translatesAutoresizingMaskIntoConstraints = NO; [antDodoSwitch addTarget:self action:@selector(toggleAntDodo:) forControlEvents:UIControlEventValueChanged]; [antDodo addSubview:antDodoSwitch];
-
-    UIButton *antSports = [self settingsButtonWithTitle:@"蚂蚁运动·文体中心（移植）" detail:@"每日任务组申报与已完成任务领奖（不含同步步数与公益捐步）" icon:@"figure.run" action:nil];
 
     UIButton *koiTown = [self settingsButtonWithTitle:@"小镇（移植）" detail:@"小镇任务领奖、每日签到、收取房屋产出" icon:@"building.columns.fill" action:nil];
     UISwitch *koiTownSwitch = [[UISwitch alloc] init]; koiTownSwitch.on = [[[AFConfig alloc] initWithModule:@"omegakoiTown"] boolForKey:@"enabled"]; koiTownSwitch.translatesAutoresizingMaskIntoConstraints = NO; [koiTownSwitch addTarget:self action:@selector(toggleKoiTown:) forControlEvents:UIControlEventValueChanged]; [koiTown addSubview:koiTownSwitch];
@@ -1597,26 +1593,16 @@ static void installEarnEnergyCollector(id controller) {
     UIButton *greenFinance = [self settingsButtonWithTitle:@"绿色经营（移植）" detail:@"开通状态判断与评级奖品领取（签到与任务因上游缺方法未移植）" icon:@"leaf.fill" action:nil];
     UISwitch *greenFinanceSwitch = [[UISwitch alloc] init]; greenFinanceSwitch.on = [[[AFConfig alloc] initWithModule:@"greenFinance"] boolForKey:@"enabled"]; greenFinanceSwitch.translatesAutoresizingMaskIntoConstraints = NO; [greenFinanceSwitch addTarget:self action:@selector(toggleGreenFinance:) forControlEvents:UIControlEventValueChanged]; [greenFinance addSubview:greenFinanceSwitch];
 
-    UIButton *merchantSvc = [self settingsButtonWithTitle:@"商家服务（移植）" detail:@"商家任务推进与积分球领取" icon:@"storefront.fill" action:nil];
-
     UIButton *sesameAlchemy = [self settingsButtonWithTitle:@"芝麻炼金（移植）" detail:@"炼金场景签到与芝麻积分宝箱" icon:@"flask.fill" action:nil];
     UISwitch *sesameAlchemySwitch = [[UISwitch alloc] init]; sesameAlchemySwitch.on = [[[AFConfig alloc] initWithModule:@"sesameAlchemy"] boolForKey:@"enabled"]; sesameAlchemySwitch.translatesAutoresizingMaskIntoConstraints = NO; [sesameAlchemySwitch addTarget:self action:@selector(toggleSesameAlchemy:) forControlEvents:UIControlEventValueChanged]; [sesameAlchemy addSubview:sesameAlchemySwitch];
 
     UIButton *gameCenter = [self settingsButtonWithTitle:@"游戏中心（移植）" detail:@"每日签到与乐豆一键领取" icon:@"gamecontroller.fill" action:nil];
     UISwitch *gameCenterSwitch = [[UISwitch alloc] init]; gameCenterSwitch.on = [[[AFConfig alloc] initWithModule:@"gameCenter"] boolForKey:@"enabled"]; gameCenterSwitch.translatesAutoresizingMaskIntoConstraints = NO; [gameCenterSwitch addTarget:self action:@selector(toggleGameCenter:) forControlEvents:UIControlEventValueChanged]; [gameCenter addSubview:gameCenterSwitch];
 
-    UIButton *youthPrivilege = [self settingsButtonWithTitle:@"青春特权（移植）" detail:@"道具任务领奖与学生认证签到红包" icon:@"graduationcap.fill" action:nil];
-
-    UIButton *whackMoleRow = [self settingsButtonWithTitle:@"森林打地鼠（移植）" detail:@"兼容模式：开始一局、打带能量球的地鼠、结算领能量" icon:@"hand.tap.fill" action:nil];
-
-    UIButton *energyRainRow = [self settingsButtonWithTitle:@"能量雨（移植）" detail:@"能量雨开局与结算（不含赠送好友与结束游戏任务）" icon:@"cloud.rain.fill" action:nil];
-
     UIButton *forestSignRow = [self settingsButtonWithTitle:@"森林签到（移植）" detail:@"活力值签到与森林七日签到" icon:@"calendar.badge.checkmark" action:nil];
     UISwitch *forestSignSwitch = [[UISwitch alloc] init]; forestSignSwitch.on = [[[AFConfig alloc] initWithModule:@"forestSign"] boolForKey:@"enabled"]; forestSignSwitch.translatesAutoresizingMaskIntoConstraints = NO; [forestSignSwitch addTarget:self action:@selector(toggleForestSign:) forControlEvents:UIControlEventValueChanged]; [forestSignRow addSubview:forestSignSwitch];
 
-    UIButton *charityRow = [self settingsButtonWithTitle:@"公益捐赠（移植）" detail:@"用运动币向公益项目捐赠（不含捐步）" icon:@"heart.fill" action:nil];
-    
-    [contentView addSubview:schedule]; [contentView addSubview:step]; [contentView addSubview:water]; [contentView addSubview:revive]; [contentView addSubview:earn]; [contentView addSubview:ocean]; [contentView addSubview:oceanTasks]; [contentView addSubview:reward]; [contentView addSubview:aiFish]; [contentView addSubview:farmTasks]; [contentView addSubview:manorTasks]; [contentView addSubview:patrolNew]; [contentView addSubview:goldenBean]; [contentView addSubview:ancientTree]; [contentView addSubview:insurance]; [contentView addSubview:bookRead]; [contentView addSubview:farmFeed]; [contentView addSubview:consumeGold]; [contentView addSubview:antStall]; [contentView addSubview:antOrchard]; [contentView addSubview:antDodo]; [contentView addSubview:antSports]; [contentView addSubview:koiTown]; [contentView addSubview:oceanTaskMod]; [contentView addSubview:greenFinance]; [contentView addSubview:merchantSvc]; [contentView addSubview:sesameAlchemy]; [contentView addSubview:gameCenter]; [contentView addSubview:youthPrivilege]; [contentView addSubview:whackMoleRow]; [contentView addSubview:energyRainRow]; [contentView addSubview:forestSignRow]; [contentView addSubview:charityRow];
+    [contentView addSubview:schedule]; [contentView addSubview:step]; [contentView addSubview:water]; [contentView addSubview:revive]; [contentView addSubview:earn]; [contentView addSubview:ocean]; [contentView addSubview:oceanTasks]; [contentView addSubview:reward]; [contentView addSubview:aiFish]; [contentView addSubview:farmTasks]; [contentView addSubview:manorTasks]; [contentView addSubview:patrolNew]; [contentView addSubview:goldenBean]; [contentView addSubview:ancientTree]; [contentView addSubview:insurance]; [contentView addSubview:bookRead]; [contentView addSubview:farmFeed]; [contentView addSubview:antStall]; [contentView addSubview:antOrchard]; [contentView addSubview:antDodo]; [contentView addSubview:koiTown]; [contentView addSubview:oceanTaskMod]; [contentView addSubview:greenFinance]; [contentView addSubview:sesameAlchemy]; [contentView addSubview:gameCenter]; [contentView addSubview:forestSignRow];
     [NSLayoutConstraint activateConstraints:@[
         [contentView.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
         [contentView.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
@@ -1641,23 +1627,16 @@ static void installEarnEnergyCollector(id controller) {
         [insurance.topAnchor constraintEqualToAnchor:ancientTree.bottomAnchor constant:12], [insurance.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [insurance.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [insurance.heightAnchor constraintEqualToConstant:70],
         [bookRead.topAnchor constraintEqualToAnchor:insurance.bottomAnchor constant:12], [bookRead.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [bookRead.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [bookRead.heightAnchor constraintEqualToConstant:70],
         [farmFeed.topAnchor constraintEqualToAnchor:bookRead.bottomAnchor constant:12], [farmFeed.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [farmFeed.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [farmFeed.heightAnchor constraintEqualToConstant:70],
-        [consumeGold.topAnchor constraintEqualToAnchor:farmFeed.bottomAnchor constant:12], [consumeGold.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [consumeGold.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [consumeGold.heightAnchor constraintEqualToConstant:70],
-        [antStall.topAnchor constraintEqualToAnchor:consumeGold.bottomAnchor constant:12], [antStall.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [antStall.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [antStall.heightAnchor constraintEqualToConstant:70],
+        [antStall.topAnchor constraintEqualToAnchor:farmFeed.bottomAnchor constant:12], [antStall.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [antStall.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [antStall.heightAnchor constraintEqualToConstant:70],
         [antOrchard.topAnchor constraintEqualToAnchor:antStall.bottomAnchor constant:12], [antOrchard.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [antOrchard.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [antOrchard.heightAnchor constraintEqualToConstant:70],
         [antDodo.topAnchor constraintEqualToAnchor:antOrchard.bottomAnchor constant:12], [antDodo.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [antDodo.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [antDodo.heightAnchor constraintEqualToConstant:70],
-        [antSports.topAnchor constraintEqualToAnchor:antDodo.bottomAnchor constant:12], [antSports.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [antSports.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [antSports.heightAnchor constraintEqualToConstant:70],
-        [koiTown.topAnchor constraintEqualToAnchor:antSports.bottomAnchor constant:12], [koiTown.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [koiTown.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [koiTown.heightAnchor constraintEqualToConstant:70],
+        [koiTown.topAnchor constraintEqualToAnchor:antDodo.bottomAnchor constant:12], [koiTown.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [koiTown.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [koiTown.heightAnchor constraintEqualToConstant:70],
         [oceanTaskMod.topAnchor constraintEqualToAnchor:koiTown.bottomAnchor constant:12], [oceanTaskMod.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [oceanTaskMod.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [oceanTaskMod.heightAnchor constraintEqualToConstant:70],
         [greenFinance.topAnchor constraintEqualToAnchor:oceanTaskMod.bottomAnchor constant:12], [greenFinance.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [greenFinance.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [greenFinance.heightAnchor constraintEqualToConstant:70],
-        [merchantSvc.topAnchor constraintEqualToAnchor:greenFinance.bottomAnchor constant:12], [merchantSvc.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [merchantSvc.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [merchantSvc.heightAnchor constraintEqualToConstant:70],
-        [sesameAlchemy.topAnchor constraintEqualToAnchor:merchantSvc.bottomAnchor constant:12], [sesameAlchemy.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [sesameAlchemy.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [sesameAlchemy.heightAnchor constraintEqualToConstant:70],
+        [sesameAlchemy.topAnchor constraintEqualToAnchor:greenFinance.bottomAnchor constant:12], [sesameAlchemy.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [sesameAlchemy.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [sesameAlchemy.heightAnchor constraintEqualToConstant:70],
         [gameCenter.topAnchor constraintEqualToAnchor:sesameAlchemy.bottomAnchor constant:12], [gameCenter.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [gameCenter.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [gameCenter.heightAnchor constraintEqualToConstant:70],
-        [youthPrivilege.topAnchor constraintEqualToAnchor:gameCenter.bottomAnchor constant:12], [youthPrivilege.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [youthPrivilege.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [youthPrivilege.heightAnchor constraintEqualToConstant:70],
-        [whackMoleRow.topAnchor constraintEqualToAnchor:youthPrivilege.bottomAnchor constant:12], [whackMoleRow.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [whackMoleRow.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [whackMoleRow.heightAnchor constraintEqualToConstant:70],
-        [energyRainRow.topAnchor constraintEqualToAnchor:whackMoleRow.bottomAnchor constant:12], [energyRainRow.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [energyRainRow.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [energyRainRow.heightAnchor constraintEqualToConstant:70],
-        [forestSignRow.topAnchor constraintEqualToAnchor:energyRainRow.bottomAnchor constant:12], [forestSignRow.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [forestSignRow.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [forestSignRow.heightAnchor constraintEqualToConstant:70],
-        [charityRow.topAnchor constraintEqualToAnchor:forestSignRow.bottomAnchor constant:12], [charityRow.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [charityRow.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [charityRow.heightAnchor constraintEqualToConstant:70],
-        [charityRow.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-24],
+        [forestSignRow.topAnchor constraintEqualToAnchor:gameCenter.bottomAnchor constant:12], [forestSignRow.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [forestSignRow.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [forestSignRow.heightAnchor constraintEqualToConstant:70],
+        [forestSignRow.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-24],
         
         [reviveSwitch.trailingAnchor constraintEqualToAnchor:revive.trailingAnchor constant:-18], [reviveSwitch.centerYAnchor constraintEqualToAnchor:revive.centerYAnchor],
         [earnSwitch.trailingAnchor constraintEqualToAnchor:earn.trailingAnchor constant:-18], [earnSwitch.centerYAnchor constraintEqualToAnchor:earn.centerYAnchor],
@@ -1673,22 +1652,15 @@ static void installEarnEnergyCollector(id controller) {
         [insuranceSwitch.trailingAnchor constraintEqualToAnchor:insurance.trailingAnchor constant:-18], [insuranceSwitch.centerYAnchor constraintEqualToAnchor:insurance.centerYAnchor],
         [bookReadSwitch.trailingAnchor constraintEqualToAnchor:bookRead.trailingAnchor constant:-18], [bookReadSwitch.centerYAnchor constraintEqualToAnchor:bookRead.centerYAnchor],
         [farmFeedSwitch.trailingAnchor constraintEqualToAnchor:farmFeed.trailingAnchor constant:-18], [farmFeedSwitch.centerYAnchor constraintEqualToAnchor:farmFeed.centerYAnchor],
-        [consumeGoldSwitch.trailingAnchor constraintEqualToAnchor:consumeGold.trailingAnchor constant:-18], [consumeGoldSwitch.centerYAnchor constraintEqualToAnchor:consumeGold.centerYAnchor],
         [antStallSwitch.trailingAnchor constraintEqualToAnchor:antStall.trailingAnchor constant:-18], [antStallSwitch.centerYAnchor constraintEqualToAnchor:antStall.centerYAnchor],
         [antOrchardSwitch.trailingAnchor constraintEqualToAnchor:antOrchard.trailingAnchor constant:-18], [antOrchardSwitch.centerYAnchor constraintEqualToAnchor:antOrchard.centerYAnchor],
         [antDodoSwitch.trailingAnchor constraintEqualToAnchor:antDodo.trailingAnchor constant:-18], [antDodoSwitch.centerYAnchor constraintEqualToAnchor:antDodo.centerYAnchor],
-        [antSportsSwitch.trailingAnchor constraintEqualToAnchor:antSports.trailingAnchor constant:-18], [antSportsSwitch.centerYAnchor constraintEqualToAnchor:antSports.centerYAnchor],
         [koiTownSwitch.trailingAnchor constraintEqualToAnchor:koiTown.trailingAnchor constant:-18], [koiTownSwitch.centerYAnchor constraintEqualToAnchor:koiTown.centerYAnchor],
         [oceanTaskModSwitch.trailingAnchor constraintEqualToAnchor:oceanTaskMod.trailingAnchor constant:-18], [oceanTaskModSwitch.centerYAnchor constraintEqualToAnchor:oceanTaskMod.centerYAnchor],
         [greenFinanceSwitch.trailingAnchor constraintEqualToAnchor:greenFinance.trailingAnchor constant:-18], [greenFinanceSwitch.centerYAnchor constraintEqualToAnchor:greenFinance.centerYAnchor],
-        [merchantSvcSwitch.trailingAnchor constraintEqualToAnchor:merchantSvc.trailingAnchor constant:-18], [merchantSvcSwitch.centerYAnchor constraintEqualToAnchor:merchantSvc.centerYAnchor],
         [sesameAlchemySwitch.trailingAnchor constraintEqualToAnchor:sesameAlchemy.trailingAnchor constant:-18], [sesameAlchemySwitch.centerYAnchor constraintEqualToAnchor:sesameAlchemy.centerYAnchor],
         [gameCenterSwitch.trailingAnchor constraintEqualToAnchor:gameCenter.trailingAnchor constant:-18], [gameCenterSwitch.centerYAnchor constraintEqualToAnchor:gameCenter.centerYAnchor],
-        [youthPrivilegeSwitch.trailingAnchor constraintEqualToAnchor:youthPrivilege.trailingAnchor constant:-18], [youthPrivilegeSwitch.centerYAnchor constraintEqualToAnchor:youthPrivilege.centerYAnchor],
-        [whackMoleSwitch.trailingAnchor constraintEqualToAnchor:whackMoleRow.trailingAnchor constant:-18], [whackMoleSwitch.centerYAnchor constraintEqualToAnchor:whackMoleRow.centerYAnchor],
-        [energyRainSwitch.trailingAnchor constraintEqualToAnchor:energyRainRow.trailingAnchor constant:-18], [energyRainSwitch.centerYAnchor constraintEqualToAnchor:energyRainRow.centerYAnchor],
         [forestSignSwitch.trailingAnchor constraintEqualToAnchor:forestSignRow.trailingAnchor constant:-18], [forestSignSwitch.centerYAnchor constraintEqualToAnchor:forestSignRow.centerYAnchor],
-        [charitySwitch.trailingAnchor constraintEqualToAnchor:charityRow.trailingAnchor constant:-18], [charitySwitch.centerYAnchor constraintEqualToAnchor:charityRow.centerYAnchor],
     ]];
 }
 
@@ -1787,9 +1759,6 @@ static void installEarnEnergyCollector(id controller) {
     [AFPortBootstrap setModule:@"antFarm.feedTasks" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"芭芭农场·饲料任务（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
-- (void)toggleConsumeGold:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"消费金（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
 - (void)toggleAntStall:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"antStall" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"蚂蚁新村（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
@@ -1802,9 +1771,6 @@ static void installEarnEnergyCollector(id controller) {
     [AFPortBootstrap setModule:@"antDodo" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"神奇物种（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
-- (void)toggleAntSports:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"蚂蚁运动·文体中心（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
 - (void)toggleAntOceanTasks:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"antOcean.tasks" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"神奇海洋·任务（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
@@ -1813,21 +1779,9 @@ static void installEarnEnergyCollector(id controller) {
     [AFPortBootstrap setModule:@"omegakoiTown" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"小镇（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
-- (void)toggleCharityDonate:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"公益捐赠（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
 - (void)toggleForestSign:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"forestSign" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"森林签到（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
-- (void)toggleEnergyRain:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"能量雨（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
-- (void)toggleWhackMole:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"森林打地鼠（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
-- (void)toggleYouthPrivilege:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"青春特权（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleGameCenter:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"gameCenter" enabled:sender.on];
@@ -1836,9 +1790,6 @@ static void installEarnEnergyCollector(id controller) {
 - (void)toggleSesameAlchemy:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"sesameAlchemy" enabled:sender.on];
     [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"芝麻炼金（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
-}
-- (void)toggleMerchantService:(UISwitch *)sender {
-    [AntForestManager.sharedInstance recordStage:[NSString stringWithFormat:@"商家服务（移植） · 功能已%@", sender.on ? @"开启" : @"关闭"]];
 }
 - (void)toggleGreenFinance:(UISwitch *)sender {
     [AFPortBootstrap setModule:@"greenFinance" enabled:sender.on];

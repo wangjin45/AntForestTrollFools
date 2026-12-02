@@ -112,6 +112,22 @@ def main():
             if f"[{row}.{anchor} constraint" not in text:
                 problems.append(f"row {row} is missing a {anchor} constraint")
 
+    # Every switch that is positioned in the panel must actually be declared. This
+    # is the exact shape of the bug that broke the dylib build: the module's switch
+    # (and its toggle) were deleted along with the module, but one constraint line
+    # kept pointing at it -- `error: use of undeclared identifier
+    # 'consumeGoldSwitch'`. Seven rows were in that state at once, and clang only
+    # printed one of them, so the compiler is not a reliable net here.
+    declared_switches = set(re.findall(r'UISwitch\s*\*\s*(\w+)\s*=', text))
+    positioned = set(re.findall(r'\[(\w+Switch)\.\w+Anchor', text))
+    for name in sorted(positioned - declared_switches):
+        problems.append(f"{name} is constrained but never declared (compile error)")
+
+    # A declared module switch also needs to be positioned, or it lands at (0,0).
+    for switch_var in sorted({sw[0] for sw in switches}):
+        if f"[{switch_var}.trailingAnchor" not in text:
+            problems.append(f"switch {switch_var} is declared but has no trailing constraint")
+
     tops = len(BOTTOM_RE.findall(text))
     if tops != 1:
         problems.append(f"contentView.bottomAnchor is pinned by {tops} rows, expected exactly 1")
