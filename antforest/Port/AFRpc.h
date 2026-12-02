@@ -37,6 +37,8 @@ typedef NS_ENUM(NSInteger, AFRpcErrorCode) {
     AFRpcErrorCancelled       = 4,  ///< caller cancelled
     AFRpcErrorTransport       = 5,  ///< the container threw / returned nothing
     AFRpcErrorBadResponse     = 6,  ///< response was not a dictionary
+    AFRpcErrorSceneNotOpen    = 7,  ///< no live H5 page of the required scene
+    AFRpcErrorCircuitOpen     = 8,  ///< too many transport failures in a row
 };
 
 /// Response envelope produced by Alipay's MTop layer.
@@ -78,6 +80,54 @@ typedef NS_ENUM(NSInteger, AFRpcErrorCode) {
 
 typedef void (^AFRpcCompletion)(AFRpcResponse *_Nullable response, NSError *_Nullable error);
 
+#pragma mark - Scene model
+
+/// H5 scenes that can carry MTop traffic.
+///
+/// Why this exists: `-[RVKJsBridge _doFlushMessageQueue:url:]` does not talk to
+/// MTop directly. It pushes the message into one page's JavaScript queue, and
+/// that page's own `rpc` handler forwards it to the native client. So a request
+/// only gets an answer when it is pushed through a **live page of the business
+/// it belongs to**. Pushing a farm operation through a closed page (or through a
+/// page of a different business) is silently dropped: no reply, no error, only
+/// a timeout. That is exactly the failure the port hit.
+///
+/// A scene is therefore "a page family": the URL substrings that identify it
+/// plus the canonical URL to fall back on when only a bridge (not a URL) is
+/// known.
+extern NSString *const AFSceneForest;      ///< 蚂蚁森林首页
+extern NSString *const AFSceneFarm;        ///< 芭芭农场
+extern NSString *const AFSceneManor;       ///< 蚂蚁庄园
+extern NSString *const AFSceneOcean;       ///< 神奇海洋
+extern NSString *const AFSceneLottery;     ///< 森林抽奖机 / 抽抽乐
+extern NSString *const AFSceneMonopoly;    ///< 保护地（大富翁）
+extern NSString *const AFSceneAIFish;      ///< AI 摸鱼
+extern NSString *const AFSceneGoldenBean;  ///< 金豆页面
+
+@interface AFRpcScene : NSObject
+
+@property (nonatomic, copy, readonly) NSString *key;
+@property (nonatomic, copy, readonly) NSString *displayName;
+/// Canonical page URL, used only when a bridge is known but its URL is not.
+@property (nonatomic, copy, readonly) NSString *canonicalURL;
+/// Substrings that identify a live page of this scene. Matched against the
+/// page URL, never against the request.
+@property (nonatomic, copy, readonly) NSArray<NSString *> *urlMatchers;
+
++ (nullable instancetype)sceneWithKey:(NSString *)key;
++ (NSArray<AFRpcScene *> *)knownScenes;
+
+/// Scene implied by an operation.
+///
+/// Resolution order is body first, then name: a `sceneCode` inside
+/// `requestData` is authoritative (the `com.alipay.antiep.*` family carries the
+/// real business there), and the operation name is only a fallback.
++ (nullable instancetype)sceneForOperation:(NSString *)operationType
+                               requestData:(nullable NSArray *)requestData;
+
+@end
+
+
 @interface AFRpc : NSObject
 
 + (instancetype)sharedClient;
@@ -106,6 +156,17 @@ typedef void (^AFRpcCompletion)(AFRpcResponse *_Nullable response, NSError *_Nul
                 extra:(nullable NSDictionary *)extra
            completion:(AFRpcCompletion)completion;
 
+/// Scene-pinned variant.
+///
+/// Pass the scene when the caller knows better than `sceneForOperation:` does
+/// (for example a module whose business has its own page). Passing `nil` keeps
+/// the automatic inference, i.e. behaves like the four-argument form.
+- (void)callOperation:(NSString *)operationType
+          requestData:(nullable NSArray *)requestData
+                extra:(nullable NSDictionary *)extra
+                scene:(nullable NSString *)sceneKey
+           completion:(AFRpcCompletion)completion;
+
 /// Blocking variant. Returns `nil` on failure and fills `error` when non-NULL.
 ///
 /// Safe to call from a background thread. Calling it on the main thread is
@@ -115,6 +176,13 @@ typedef void (^AFRpcCompletion)(AFRpcResponse *_Nullable response, NSError *_Nul
                                   requestData:(nullable NSArray *)requestData
                                         extra:(nullable NSDictionary *)extra
                                         error:(NSError *_Nullable *_Nullable)error;
+
+- (nullable AFRpcResponse *)callOperationSync:(NSString *)operationType
+                                  requestData:(nullable NSArray *)requestData
+                                        extra:(nullable NSDictionary *)extra
+                                        scene:(nullable NSString *)sceneKey
+                                        error:(NSError *_Nullable *_Nullable)error;
+
 
 /// Same as above with `extra == nil`.
 - (nullable AFRpcResponse *)callOperationSync:(NSString *)operationType
@@ -155,6 +223,28 @@ typedef void (^AFRpcCompletion)(AFRpcResponse *_Nullable response, NSError *_Nul
 /// created one yet (i.e. no H5 page has loaded since launch).
 - (nullable id)resolveBridge;
 
+/// Bridge + page URL for a scene.
+///
+/// A bridge is only returned when its page is still alive, i.e. the manager can
+/// still read a URL off it. `sceneKey == nil` accepts any live page; a non-nil
+/// key prefers a page whose URL matches that scene, and falls back to any live
+/// page only when `allowsCrossSceneFallback` is `YES` (see below).
+- (nullable id)liveBridgeForScene:(nullable NSString *)sceneKey
+                              url:(NSString *_Nullable *_Nullable)urlOut;
+
+/// `YES` when a live page of that scene is currently loaded.
+- (BOOL)sceneIsOpen:(nullable NSString *)sceneKey;
+
+/// One line per known scene: open/closed, bridge class, page URL. For the
+/// install log and for on-device triage.
+- (NSString *)sceneReport;
+
+/// When `YES` (default) a request whose own scene is not open may still be sent
+/// through whatever page *is* open, with a shorter timeout and a warning in the
+/// log. Kept on because some businesses answer on any page of the same app; turn
+/// it off to enforce strict scene isolation.
+@property (atomic, assign) BOOL allowsCrossSceneFallback;
+
 /// `YES` when `resolveBridge` found an object that supports the native
 /// `callHandler:data:responseCallback:` dispatch.
 - (BOOL)hasNativeDispatch;
@@ -186,6 +276,24 @@ typedef void (^AFRpcCompletion)(AFRpcResponse *_Nullable response, NSError *_Nul
 
 /// Number of fallback calls still waiting for a reply. Exposed for diagnostics.
 - (NSUInteger)pendingFallbackCount;
+
+#pragma mark - Run accounting
+//
+// Ported modules previously reported `success` even when every single request
+// had been dropped by the container: each step just returned early on a nil
+// reply, the module reached its end, and the log looked healthy. These counters
+// let `AFTaskModule` tell "did nothing because there was nothing to do" apart
+// from "did nothing because the transport never answered".
+
+/// Requests that got a decoded reply (success or business failure).
+@property (atomic, assign, readonly) NSUInteger respondedCallCount;
+/// Requests that never reached a page or never got an answer.
+@property (atomic, assign, readonly) NSUInteger transportFailureCount;
+/// Text of the most recent transport failure, for the module summary.
+@property (atomic, copy, readonly, nullable) NSString *lastTransportError;
+/// Description of the route the last request used, e.g.
+/// `"farm@180020010001263018 <- PSDJsBridge"`.
+@property (atomic, copy, readonly, nullable) NSString *lastUsedRoute;
 
 @end
 

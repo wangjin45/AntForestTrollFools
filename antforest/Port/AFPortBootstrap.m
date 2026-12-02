@@ -68,6 +68,17 @@ static NSString *const AFBootstrapLogPrefix = @"[AFPort]";
           [[AFRpc sharedClient] hasNativeDispatch] ? 1 : 0,
           [[AFRpc sharedClient] hasLegacyFallback] ? 1 : 0);
 
+    // MTop traffic only travels through a live H5 page of the matching business,
+    // so "which pages are open" is the first question every triage starts with.
+    // Log it now (usually all closed) and again once the container has had time
+    // to create a bridge, so a single launch answers both.
+    NSLog(@"%@ scenes:\n%@", AFBootstrapLogPrefix, [[AFRpc sharedClient] sceneReport]);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(25 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        NSLog(@"%@ scenes after launch:\n%@", AFBootstrapLogPrefix,
+              [[AFRpc sharedClient] sceneReport]);
+    });
+
     // The H5 container creates its first bridge only after a page loads, so the
     // scheduler is started on a delay instead of racing app launch.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),

@@ -45,44 +45,72 @@
 
 ---
 
-## 四、关键问题：RPC 通道不通（当前唯一阻塞点）
+## 四、关键问题：RPC 通道不通（已改造，待真机确认）
 
-这是接手后**最优先**要解决的事。现象（来自真机日志）：
+### 4.1 现在的结论
 
-1. 走原生 `callHandler:@"rpc"` 时，`responseCallback` 回调拿到的是桥自己的事件对象，
-   顶层字段只有 `rpcEventCanceled` 和 `syncJsApis`，**不含任何 MTop 业务数据**。
-   后果：每个模块都取不到字段，一路走「未开启 / 列表为空 / 无任务」的兜底分支，
-   最后仍返回 `success`——日志看起来成功，实际上什么都没做。
+不是 hook 装错了，是**消息没进对页面**。
 
-2. 改走 JS 队列 `_doFlushMessageQueue:url:` 后，消息发出去了，但
-   **20 秒超时，没有任何回包**：
-   ```
-   fallback RPC com.alipay.goldenbean.index timed out after 20.0s
-   ```
+`-[RVKJsBridge _doFlushMessageQueue:url:]` 并不直接连 MTop：它把消息塞进**某一个页面**
+的 JS 队列，由那个页面自己的 `rpc` handler 转发给原生客户端。所以：
 
-3. 用于接回包的钩子 `transformResponseData:` 加打印后发现**一次都没触发**，
-   所以响应根本无法关联到发起的调用。
+- 目标页面活着 → 有回包；
+- 页面已关（或该页面根本不处理这个业务）→ **消息被静默丢弃，没有回包、没有异常**，只有超时。
 
-4. 无 H5 页面打开时，`resolveBridge` 返回 nil，日志出现
-   `no live RVKJsBridge; open an Alipay H5 page first`。
+原版插件从来只用 `[self jsBridge]` + 森林首页 URL 发请求（`safeFlushBridge:url:`），
+它所有功能都发生在「用户正打开着森林首页」的时候，所以一直没踩到这个坑。
 
-**对照**：原版插件（repo1）自己的收能量功能在同一台机器上是正常工作的。
-它调用 `_doFlushMessageQueue:消息 url:页面URL`，其中 **URL 是按场景选定的**
-（`AntForestManager` 的 `-urlForSceneCode:bridge:`），而不是桥自带的 URL。
+四条真机现象都能对上：
 
-**推断的修复方向**（未验证）：给每个模块绑定它对应的场景页面 URL，
-并且只在对应 H5 页面打开时才发起请求。需要参考
-`antforest/AntForestManager.m` 里 `urlForSceneCode:bridge:` 和
-`effectiveUrlForBridge:` 的用法。
+| 现象 | 解释 |
+|---|---|
+| `callHandler:@"rpc"` 只拿到 `rpcEventCanceled` / `syncJsApis` | 这是 JSAPI 事件对象，不是 MTop 回包。原版从不走这条路 |
+| `_doFlushMessageQueue:` 20 秒超时 | 消息进了页面但那个页面不认这个业务（或页面已关） |
+| `transformResponseData:` 一次都没触发 | 没有回包自然没有 transform。它不是坏了，是**没东西可转** |
+| 无页面时 `resolveBridge` 返回 nil | 正确行为；旧实现会退回 `AFLastResolvedBridge`（一个已经死掉的桥），继续发，继续超时 |
+
+### 4.2 已做的改造（`antforest/Port/AFRpc.*`）
+
+1. **场景模型**：`AFRpcScene` 把 8 类页面（森林/农场/庄园/海洋/抽奖机/保护地/摸鱼/金豆）
+   按 URL 特征登记；`+sceneForOperation:requestData:` 先看请求体里的 `sceneCode`
+   （`com.alipay.antiep.*` 的真实业务在这里），再看操作名前缀。
+2. **死桥剔除**：只认 `effectiveUrlForBridge:` 还能读到 URL 的桥。原来的「记住最后一个桥」
+   只保留为诊断字段，不再用于派发——那正是静默超时的来源。
+3. **快速失败**：没有任何页面时立刻返回 `AFRpcErrorSceneNotOpen` 并说明需要哪个页面，
+   不再等 20 秒。
+4. **超时/重试收敛**：20s×3 次 → 8s×2 次；只有超时会重试，"没页面/页面已关" 不重试；
+   跨场景借用别人的页面时超时压到 5 秒。
+5. **熔断**：连续 3 次无回包就暂停 60 秒，避免一轮扫描对每条请求都付一次超时代价。
+6. **停止虚假成功**：`AFTaskModule` 在轮次结束时比对 RPC 计数器，
+   若「零回包 + 有失败」就把 `success` 降级成 `failed` 并写明原因。
+7. **诊断日志**：启动时和启动后 25 秒各打印一次 `[AFPort] scenes:` 块，
+   逐条列出哪类页面已打开、绑到了哪个桥、当前页面 URL。
+
+### 4.3 仍需真机确认的三件事
+
+改造依据是「页面决定请求能不能出去」，这一点在代码层面有强证据，但下面三个只能上机看：
+
+1. **A/B**：用森林首页的桥 + 森林 URL 能否发出**其它业务**的请求（例如农场）。
+   若可以，一个森林页就能支撑全部模块；若不行，各模块必须等自己的页面打开。
+   （现在的实现：场景匹配优先，不匹配时回退到当前页面并打一条告警。）
+2. **回包关联**：回包里的 `responseId` 是否等于我们发出的 `callbackId`。
+   `ingestResponse:` 已按 `responseId` → `callbackId` → 扫值找 `afrpc_` 前缀三级匹配，
+   并会在「回包到了但对不上」时打印 `reply ... had no pending caller`。
+3. **场景判定是否过窄**：如果日志里 `scenes` 显示 `-- closed` 但页面其实是开着的，
+   说明该业务的 URL 特征需要补进 `AFRpcScene` 的 matcher 表。
+
+上机步骤见 `docs/VERIFY.md` §1 与 §3；一句话版本：
+**开一个页面对应业务 → 打开该模块开关 → 看 `[AFPort] scenes` 和模块日志**。
 
 ---
 
 ## 五、功能取舍（用户已确认）
 
-### 保留（16 项）
+### 保留（18 项）
 
-已移植 12 项：金豆夺宝、古树保护、蚂蚁保障、读书听书、蚂蚁新村、神奇物种、
-蚂蚁小镇、芝麻炼金、森林签到、芭芭农场饲料、果园任务、神奇海洋。
+已移植 14 项（= 当前的 14 个已注册模块）：金豆夺宝、古树保护、蚂蚁保障、读书听书、
+蚂蚁新村、神奇物种、蚂蚁小镇、芝麻炼金、森林签到、芭芭农场饲料、果园任务、神奇海洋、
+绿色经营、游戏中心。
 
 **待新做 4 项**：
 | 功能 | 上游源码 | 行数 |
@@ -108,7 +136,7 @@
 antforest/Port/
   AFTaskModule.{h,m}      模块基类：配置字段、调度、日志
   AFConfig.{h,m}          配置读写 + 字段默认值注册表
-  AFRpc.{h,m}             RPC 传输层（问题所在）
+  AFRpc.{h,m}             RPC 传输层：场景路由 + 熔断 + 诊断
   AFPortBootstrap.m       注册 14 个模块、装 UI
   AFGenSupport.{h,m}      生成代码的运行时支持
   Rpc/*.m                 639 个生成的请求构造器
@@ -116,12 +144,12 @@ PortEntry.m               入口、hook 安装、设置面板（3400+ 行）
 Makefile                  构建（clang + lipo，arm64/arm64e）
 docs/UPSTREAM-FEATURES.md 上游全部功能清单
 docs/HANDOVER.md          详细交接记录
-tools/                    24 个静态检查脚本（make test）
+tools/ + tests/           22 个静态检查（make test）
 ```
 
 已修的、有代表性的 bug（避免重复踩）：
 
-- `AFTaskModule` 曾把 `init` 标成 `NS_UNAVAILABLE`，导致 21 个模块的
+- `AFTaskModule` 曾把 `init` 标成 `NS_UNAVAILABLE`，导致各模块的
   `[[X alloc] init]` 全部编译失败。
 - `AFConfig -boolForKey:` 曾不读字段声明的默认值，导致所有子开关默认关闭。
 - `AFStallTask` 曾把「字段缺失」当成「新村未开启」而放弃。
@@ -131,7 +159,10 @@ tools/                    24 个静态检查脚本（make test）
 
 ## 七、下一步建议顺序
 
-1. 先修 RPC 通道（第五条）。**通道不通，加多少模块都是零。**
-2. 通道通了以后，用真机日志逐个验证 12 个已移植模块。
-3. 再移植那 4 个新功能。
+1. ~~修 RPC 通道~~ —— 已按 §4.2 改造，**还差一次真机确认**（§4.3 的三件事）。
+   构建方式不变（Codemagic）；这次改动没有新增源文件，`codemagic.yaml` 不用动。
+2. 上机确认后，按 `docs/VERIFY.md` 逐个验证 14 个已移植模块。
+   重点看 `[AFPort] scenes` 与每轮结束时的 `(failed)` / `(success)`。
+3. 场景通了之后再移植那 4 个新功能（小鸡厨房、森林抽抽乐、能量加速卡、保护地）。
 4. 最后处理与 repo1 自带功能的重叠（打地鼠/海洋/摸鱼三处，目前靠用户只开一个回避）。
+

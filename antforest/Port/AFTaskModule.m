@@ -4,6 +4,7 @@
 //
 
 #import "AFTaskModule.h"
+#import "AFRpc.h"
 #import "AntForestManager.h"
 
 static NSString *const AFTaskLogPrefix = @"[AFTask]";
@@ -135,6 +136,14 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
     __block BOOL finished = NO;
     __weak typeof(self) weakSelf = self;
 
+    // A module's steps all bail out on a nil reply, so a run where the transport
+    // dropped every request still reached its end and reported `success`. That
+    // made the log actively misleading: "完成：success" with nothing done. Take
+    // the transport counters here so the outcome can be corrected below.
+    AFRpc *rpc = [AFRpc sharedClient];
+    NSUInteger respondedAtStart = rpc.respondedCallCount;
+    NSUInteger failuresAtStart = rpc.transportFailureCount;
+
     AFRunCompletion wrapped = ^(AFRunOutcome outcome, NSString *_Nullable message) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
@@ -143,6 +152,20 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
             finished = YES;
         }
         strongSelf.isRunning = NO;
+
+        if (outcome == AFRunOutcomeSuccess) {
+            NSUInteger responded = rpc.respondedCallCount - respondedAtStart;
+            NSUInteger failures = rpc.transportFailureCount - failuresAtStart;
+            if (responded == 0 && failures > 0) {
+                outcome = AFRunOutcomeFailed;
+                NSString *reason = rpc.lastTransportError.length ? rpc.lastTransportError : @"无回包";
+                message = message.length
+                    ? [NSString stringWithFormat:@"%@（%lu 次请求全部未通：%@）",
+                                                 message, (unsigned long)failures, reason]
+                    : [NSString stringWithFormat:@"%lu 次请求全部未通：%@",
+                                                 (unsigned long)failures, reason];
+            }
+        }
 
         NSString *outcomeName = @"failed";
         switch (outcome) {

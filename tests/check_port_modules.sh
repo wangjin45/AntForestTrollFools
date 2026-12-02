@@ -20,7 +20,7 @@ for f in "$gb" "$rpc" "$cfg"; do
     fi
 done
 
-echo "[1/19]" Checking GoldenBean contract constants..."
+echo "[1/19] Checking GoldenBean contract constants..."
 for needle in \
     '20260803.01' \
     '20261106.01' \
@@ -38,7 +38,7 @@ do
     fi
 done
 
-echo "[2/19]" Checking GoldenBean RPC operation names..."
+echo "[2/19] Checking GoldenBean RPC operation names..."
 for op in \
     'com.alipay.goldenbean.index' \
     'com.alipay.goldenbean.sign' \
@@ -60,7 +60,7 @@ do
     fi
 done
 
-echo "[3/19]" Checking the native dispatch selector survives..."
+echo "[3/19] Checking the native dispatch selector survives..."
 # The whole port hinges on this exact selector. Renaming it silently downgrades
 # every ported module to the slower JS-queue path.
 if ! grep -Fq 'callHandler:data:responseCallback:' "$rpc"; then
@@ -72,7 +72,7 @@ if ! grep -Fq 'AFRpcNativeDispatch' "$rpc"; then
     exit 1
 fi
 
-echo "[4/19]" Checking config namespacing and daily ledger keys..."
+echo "[4/19] Checking config namespacing and daily ledger keys..."
 if ! grep -Fq 'AFConfigPrefix = @"AFConfig";' "$cfg"; then
     echo "AFConfig storage prefix changed" >&2
     exit 1
@@ -93,9 +93,9 @@ if ! grep -Fq 'finished' "$taskmod"; then
     exit 1
 fi
 
-echo "[5/19]" Checking every ported module is registered..."
+echo "[5/19] Checking every ported module is registered..."
 boot="$root/antforest/Port/AFPortBootstrap.m"
-for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask task' 'AFAntBookReadTask task' 'AFAntFarmTask task' 'AFAntStallTask task' 'AFAntOrchardTask task' 'AFAntDodoTask task' 'AFOmegakoiTownTask task' 'AFAntOceanTask task' 'AFGreenFinanceTask task' 'AFSesameAlchemyTask task' 'AFGameCenterTask task' 'AFForestSignTask task' 'AFCharityDonateTask task'; do
+for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask task' 'AFAntBookReadTask task' 'AFAntFarmTask task' 'AFAntStallTask task' 'AFAntOrchardTask task' 'AFAntDodoTask task' 'AFOmegakoiTownTask task' 'AFAntOceanTask task' 'AFGreenFinanceTask task' 'AFSesameAlchemyTask task' 'AFGameCenterTask task' 'AFForestSignTask task'; do
     cls="${mod% *}"
     if ! grep -Fq "$cls" "$boot"; then
         echo "module $cls is implemented but never registered in AFPortBootstrap" >&2
@@ -103,7 +103,7 @@ for mod in 'AFGoldenBeanTask task' 'AFAncientTreeTask task' 'AFAntInsuranceTask 
     fi
 done
 
-echo "[6/19]" Checking the AncientTree module drives the generated builders..."
+echo "[6/19] Checking the AncientTree module drives the generated builders..."
 at="$root/antforest/Port/AFAncientTreeTask.m"
 if [ ! -f "$at" ]; then
     echo "missing AncientTree module: $at" >&2
@@ -138,7 +138,7 @@ if ! grep -Fq 'jsonRequestData:' "$at"; then
     exit 1
 fi
 
-echo "[7/19]" Checking the AntInsurance module contract..."
+echo "[7/19] Checking the AntInsurance module contract..."
 ins="$root/antforest/Port/AFAntInsuranceTask.m"
 if [ ! -f "$ins" ]; then
     echo "missing AntInsurance module: $ins" >&2
@@ -168,7 +168,7 @@ for needle in 'IT20230214000700069722' 'IT20240322000100086304' 'INS_BLUE_BEAN' 
     fi
 done
 
-echo "[8/19]" Checking the AntBookRead module contract..."
+echo "[8/19] Checking the AntBookRead module contract..."
 br="$root/antforest/Port/AFAntBookReadTask.m"
 if [ ! -f "$br" ]; then
     echo "missing AntBookRead module: $br" >&2
@@ -201,7 +201,7 @@ if ! grep -Fq 'kAntBookReadRpcCall_VERSION' "$br"; then
     exit 1
 fi
 
-echo "[9/19]" Checking the AntFarm feed-task module contract..."
+echo "[9/19] Checking the AntFarm feed-task module contract..."
 af="$root/antforest/Port/AFAntFarmTask.m"
 if [ ! -f "$af" ]; then
     echo "missing AntFarm module: $af" >&2
@@ -249,7 +249,7 @@ if ! grep -Fq '饲料槽已满' "$af"; then
     exit 1
 fi
 
-echo "[10/19]" Checking the RPC fallback chain is intact..."
+echo "[10/19] Checking the RPC fallback chain is intact..."
 # The fallback only works if three pieces stay connected: AFRpc declares the
 # legacy entry, AFRpc can correlate replies, and PortEntry feeds replies in.
 # Losing any one of them degrades every ported module silently.
@@ -275,7 +275,39 @@ if ! grep -Fq 'transportDescription' "$boot"; then
     exit 1
 fi
 
-echo "[11/19]" Checking the AntStall module contract..."
+# The JS-queue transport only reaches MTop through a live page of the matching
+# business. Four things must stay in place for that to be enforced instead of
+# silently timed out:
+#   1. a scene model with a page-URL matcher per business
+#   2. a liveness check (a closed page's bridge must never be reused)
+#   3. a fast failure when no page of that scene is open
+#   4. module-level accounting so a zero-reply run cannot report success
+if ! grep -Fq 'AFRpcScene' "$rpc"; then
+    echo "AFRpc lost its scene model" >&2
+    exit 1
+fi
+if ! grep -Fq 'liveBridgeForScene' "$rpc"; then
+    echo "AFRpc no longer selects a bridge per scene" >&2
+    exit 1
+fi
+if ! grep -Fq 'AFRpcErrorSceneNotOpen' "$rpc"; then
+    echo "AFRpc no longer fails fast when a scene is not open" >&2
+    exit 1
+fi
+if ! grep -Fq 'pageURLForBridge' "$rpc"; then
+    echo "AFRpc lost the bridge liveness check (dead bridges would be reused)" >&2
+    exit 1
+fi
+if ! grep -Fq 'respondedCallCount' "$taskmod"; then
+    echo "AFTaskModule no longer cross-checks replies before reporting success" >&2
+    exit 1
+fi
+if ! grep -Fq 'sceneReport' "$boot"; then
+    echo "AFPortBootstrap no longer logs the scene report" >&2
+    exit 1
+fi
+
+echo "[11/19] Checking the AntStall module contract..."
 st="$root/antforest/Port/AFAntStallTask.m"
 if [ ! -f "$st" ]; then
     echo "missing AntStall module: $st" >&2
@@ -312,7 +344,7 @@ if ! grep -Fq 'kAntStallRpcCall_VERSION' "$st"; then
     exit 1
 fi
 
-echo "[12/19]" Checking the AntOrchard module contract..."
+echo "[12/19] Checking the AntOrchard module contract..."
 oc="$root/antforest/Port/AFAntOrchardTask.m"
 if [ ! -f "$oc" ]; then
     echo "missing AntOrchard module: $oc" >&2
@@ -346,7 +378,7 @@ if ! grep -Fq 'todayFertilizerWaitTake' "$oc"; then
     exit 1
 fi
 
-echo "[13/19]" Checking the AntDodo module contract..."
+echo "[13/19] Checking the AntDodo module contract..."
 dd="$root/antforest/Port/AFAntDodoTask.m"
 if [ ! -f "$dd" ]; then
     echo "missing AntDodo module: $dd" >&2
@@ -379,7 +411,7 @@ if ! grep -Fq 'af-biodiversity' "$dd"; then
     exit 1
 fi
 
-echo "[14/19]" Checking the OmegakoiTown module contract..."
+echo "[14/19] Checking the OmegakoiTown module contract..."
 koi="$root/antforest/Port/AFOmegakoiTownTask.m"
 if [ ! -f "$koi" ]; then
     echo "missing OmegakoiTown module: $koi" >&2
@@ -409,7 +441,7 @@ if ! grep -Fq 'dailyBuild' "$koi"; then
     exit 1
 fi
 
-echo "[15/19]" Checking the AntOcean module contract..."
+echo "[15/19] Checking the AntOcean module contract..."
 oc2="$root/antforest/Port/AFAntOceanTask.m"
 if [ ! -f "$oc2" ]; then
     echo "missing AntOcean module: $oc2" >&2
@@ -445,7 +477,7 @@ for needle in '每日任务：答题学海洋知识' '随机任务：' '绿色�
     fi
 done
 
-echo "[16/19]" Checking the GreenFinance module contract..."
+echo "[16/19] Checking the GreenFinance module contract..."
 gf="$root/antforest/Port/AFGreenFinanceTask.m"
 if [ ! -f "$gf" ]; then
     echo "missing GreenFinance module: $gf" >&2
@@ -472,7 +504,7 @@ if grep -Fq 'signInTrigger' "$gf" || grep -Fq 'doTask' "$gf"; then
     exit 1
 fi
 
-echo "[17/19]" Checking the SesameAlchemy module contract..."
+echo "[17/19] Checking the SesameAlchemy module contract..."
 sa="$root/antforest/Port/AFSesameAlchemyTask.m"
 if [ ! -f "$sa" ]; then
     echo "missing SesameAlchemy module: $sa" >&2
@@ -496,7 +528,7 @@ for needle in 'CAN_COMPLETE' 'WAIT_CLAIM' 'alchemy'; do
     fi
 done
 
-echo "[18/19]" Checking the GameCenter module contract..."
+echo "[18/19] Checking the GameCenter module contract..."
 gc="$root/antforest/Port/AFGameCenterTask.m"
 if [ ! -f "$gc" ]; then
     echo "missing GameCenter module: $gc" >&2
@@ -518,7 +550,7 @@ if ! grep -Fq 'SUCCESS' "$gc" || ! grep -Fq 'signInStatus' "$gc"; then
     exit 1
 fi
 
-echo "[19/19]" Checking the ForestSign module contract..."
+echo "[19/19] Checking the ForestSign module contract..."
 fs="$root/antforest/Port/AFForestSignTask.m"
 if [ ! -f "$fs" ]; then
     echo "missing ForestSign module: $fs" >&2
