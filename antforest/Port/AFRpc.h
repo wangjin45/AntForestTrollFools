@@ -302,6 +302,14 @@ extern NSString *const AFSceneGoldenBean;  ///< 金豆页面
 /// was refused still reported `success`, which is exactly what the 2026-12-03
 /// log shows for six modules in a row.
 @property (atomic, assign, readonly) NSUInteger blockedCallCount;
+/// Requests that were never sent because no page of their scene was open.
+///
+/// Also kept out of `transportFailureCount` -- a closed page is not a dead
+/// channel -- but a module that sent three requests and had all three turned away
+/// for want of a page has not "completed", and must not report `success`. The
+/// 2026-12-03 15:15 log shows seven modules doing exactly that before this
+/// counter existed.
+@property (atomic, assign, readonly) NSUInteger unroutableCallCount;
 /// Text of the most recent transport failure, for the module summary.
 @property (atomic, copy, readonly, nullable) NSString *lastTransportError;
 /// Description of the route the last request used, e.g.

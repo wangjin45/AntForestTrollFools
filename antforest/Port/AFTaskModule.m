@@ -144,6 +144,7 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
     NSUInteger respondedAtStart = rpc.respondedCallCount;
     NSUInteger failuresAtStart = rpc.transportFailureCount;
     NSUInteger blockedAtStart = rpc.blockedCallCount;
+    NSUInteger unroutableAtStart = rpc.unroutableCallCount;
 
     AFRunCompletion wrapped = ^(AFRunOutcome outcome, NSString *_Nullable message) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -158,17 +159,29 @@ static NSString *const AFTaskLogPrefix = @"[AFTask]";
             NSUInteger responded = rpc.respondedCallCount - respondedAtStart;
             NSUInteger failures = rpc.transportFailureCount - failuresAtStart;
             NSUInteger blocked = rpc.blockedCallCount - blockedAtStart;
-            // A refused request is as much "nothing happened" as a timeout: it was
-            // never sent. Counting only timeouts let a module whose every call was
-            // refused by an open breaker report `success` (2026-12-03 log, six
-            // modules in a row).
-            NSUInteger deadCalls = failures + blocked;
+            NSUInteger unroutable = rpc.unroutableCallCount - unroutableAtStart;
+            // A refused or unplaceable request is as much "nothing happened" as a
+            // timeout: it was never sent. Counting only timeouts let a module whose
+            // every call needed a page that was not open report `success` -- the
+            // 2026-12-03 15:15 log shows gameCenter, sesameAlchemy, omegakoiTown,
+            // antDodo, antOrchard, antBookRead and antMember.insurance all doing it.
+            NSUInteger deadCalls = failures + blocked + unroutable;
             if (responded == 0 && deadCalls > 0) {
                 outcome = AFRunOutcomeFailed;
                 NSString *reason = rpc.lastTransportError.length ? rpc.lastTransportError : @"无回包";
-                NSString *detail = blocked > 0 && failures == 0
-                    ? [NSString stringWithFormat:@"%lu 次请求被熔断拦下：%@", (unsigned long)blocked, reason]
-                    : [NSString stringWithFormat:@"%lu 次请求全部未通：%@", (unsigned long)deadCalls, reason];
+                NSString *detail;
+                if (unroutable > 0 && failures == 0) {
+                    // The most useful message of the three: the fix is to open a
+                    // page, and the log names which one on the failing calls.
+                    detail = [NSString stringWithFormat:
+                                 @"%lu 次请求需要对应 H5 页面，当前没有打开", (unsigned long)unroutable];
+                } else if (blocked > 0 && failures == 0) {
+                    detail = [NSString stringWithFormat:
+                                 @"%lu 次请求被熔断拦下：%@", (unsigned long)blocked, reason];
+                } else {
+                    detail = [NSString stringWithFormat:
+                                 @"%lu 次请求全部未通：%@", (unsigned long)deadCalls, reason];
+                }
                 message = message.length
                     ? [NSString stringWithFormat:@"%@（%@）", message, detail]
                     : detail;

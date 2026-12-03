@@ -135,6 +135,28 @@ static AFRpcScene *AFRpcSceneForOperationName(NSString *operationType) {
     if (operationType.length == 0) return nil;
     NSString *lower = [operationType lowercaseString];
 
+    // Businesses with their own H5 entry that this port has no URL for. They must
+    // be answered *before* the keyword scan below, because their own operation
+    // names contain words that belong to other scenes: `insmarketingbff.lottery.
+    // queryAvailableNum` matched `lottery` and was routed to the forest lottery
+    // machine, which has nothing to do with it (2026-12-03 15:15 log).
+    //
+    // Returning nil is deliberate: the transport then fails immediately and says
+    // which page is missing, instead of spending the timeout in a page that cannot
+    // answer. When a canonical URL for one of these is known, add it as a scene
+    // and remove the prefix here.
+    if ([lower containsString:@"insmarketingbff"] ||
+        [lower containsString:@"insgiftbff"] ||
+        [lower containsString:@"zmmemberop"] ||
+        [lower containsString:@"gamecenter"] ||
+        [lower containsString:@"antdodo"] ||
+        [lower containsString:@"antbookpromo"] ||
+        [lower containsString:@"antstall"] ||
+        [lower containsString:@"omegakoi"] ||
+        [lower containsString:@"antlion"]) {
+        return nil;
+    }
+
     if ([lower containsString:@"aifish"]) return [AFRpcScene sceneWithKey:AFSceneAIFish];
     if ([lower containsString:@"antocean"] || [lower containsString:@"ocean"]) {
         return [AFRpcScene sceneWithKey:AFSceneOcean];
@@ -381,6 +403,7 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
 @property (atomic, assign, readwrite) NSUInteger respondedCallCount;
 @property (atomic, assign, readwrite) NSUInteger transportFailureCount;
 @property (atomic, assign, readwrite) NSUInteger blockedCallCount;
+@property (atomic, assign, readwrite) NSUInteger unroutableCallCount;
 @property (atomic, copy, readwrite, nullable) NSString *lastTransportError;
 @property (atomic, copy, readwrite, nullable) NSString *lastUsedRoute;
 
@@ -450,6 +473,7 @@ static BOOL AFRpcCodeIsSoftFailure(NSString *code, NSString *message) {
         _respondedCallCount = 0;
         _transportFailureCount = 0;
         _blockedCallCount = 0;
+        _unroutableCallCount = 0;
         _sceneConsecutiveFailures = [NSMutableDictionary dictionary];
         _sceneCircuitOpenUntil = [NSMutableDictionary dictionary];
     }
@@ -794,6 +818,9 @@ static __weak id AFLastLiveBridge = nil;
         // Not a transport failure. A closed page is a routing answer, and there is
         // no timeout behind it -- counting these made a sweep over a dozen closed
         // modules look like a dead channel and opened the breaker on everything.
+        // It is still "nothing happened", so it gets its own counter that the
+        // module layer can read.
+        self.unroutableCallCount = self.unroutableCallCount + 1;
         completion(nil, error);
         return;
     }
@@ -977,6 +1004,7 @@ static __weak id AFLastLiveBridge = nil;
     if (!url.length) {
         NSError *error = [self transportErrorWithCode:AFRpcErrorSceneNotOpen
                                               message:@"页面已关闭，找不到可用的页面 URL"];
+        self.unroutableCallCount = self.unroutableCallCount + 1;
         completion(nil, error);
         return;
     }
