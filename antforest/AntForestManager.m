@@ -1027,6 +1027,42 @@ static NSInteger reviveDailyCount(void) {
     } else if ([cleanStage hasPrefix:@"收取 ·"]) {
         cleanStage = [cleanStage substringFromIndex:@"收取 ·".length];
     }
+
+    // Collapse an identical line that repeats within a short window.
+    //
+    // `handleFarmResponse:` runs from *every* non-forest RPC response while a farm
+    // bridge is open -- see the `isFarmOpOrBridge` test at the call site, which is
+    // true whenever `farmBridge != jsBridge` regardless of the operation. Two farm
+    // RPCs answered in the same second therefore print the same eight lines twice,
+    // interleaved.
+    //
+    // The export keeps only the last 101 entries, so on 2026-12-03 14:33 the farm
+    // filled all of them: no forest scan line, no sign-in result, nothing from the
+    // modules that had just been changed. This keeps the log readable. It does not
+    // change what the automation does, and a line that keeps repeating still comes
+    // back once per window.
+    static NSMutableDictionary<NSString *, NSNumber *> *lastSeen = nil;
+    static NSMutableDictionary<NSString *, NSNumber *> *dropped = nil;
+    static dispatch_once_t collapseOnceToken;
+    dispatch_once(&collapseOnceToken, ^{
+        lastSeen = [NSMutableDictionary dictionary];
+        dropped = [NSMutableDictionary dictionary];
+    });
+    @synchronized (lastSeen) {
+        NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+        double previous = [lastSeen[cleanStage] doubleValue];
+        if (previous > 0 && now - previous < 10.0) {
+            dropped[cleanStage] = @([dropped[cleanStage] integerValue] + 1);
+            return;
+        }
+        NSInteger hidden = [dropped[cleanStage] integerValue];
+        lastSeen[cleanStage] = @(now);
+        if (hidden > 0) {
+            dropped[cleanStage] = @0;
+            cleanStage = [NSString stringWithFormat:@"%@（相同内容另出现 %ld 次）", cleanStage, (long)hidden];
+        }
+    }
+
     if (self.logRecord) [self addLog:[NSString stringWithFormat:@"%@\n%@", getCurrentDateTimeString(), cleanStage]];
 }
 
